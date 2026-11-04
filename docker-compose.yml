@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: prumo_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: prumo
+      POSTGRES_USER: prumo
+      POSTGRES_PASSWORD: prumo_dev_senha
+      TZ: America/Fortaleza
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - prumo_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prumo -d prumo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  prumo_pgdata:

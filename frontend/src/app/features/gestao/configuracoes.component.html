@@ -1,0 +1,374 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <p class="page-header__eyebrow">Administração</p>
+      <h1>Configurações</h1>
+      <p class="page-header__desc">Contas, acessos por empreendimento, modelos de jornada versionados e cadastros de apoio.</p>
+    </div>
+  </header>
+
+  <nav class="tabs mb-4" aria-label="Configurações">
+    <button type="button" [class.active]="aba() === 'usuarios'" (click)="abrirAba('usuarios')"><p-icon name="pessoas" [size]="16" /> Usuários e acessos</button>
+    <button type="button" [class.active]="aba() === 'integracoes'" (click)="abrirAba('integracoes')"><p-icon name="codigo" [size]="16" /> Integrações (API)</button>
+    <button type="button" [class.active]="aba() === 'modelos'" (click)="aba.set('modelos')"><p-icon name="ramo" [size]="16" /> Modelos de jornada</button>
+    <button type="button" [class.active]="aba() === 'tipos'" (click)="aba.set('tipos')"><p-icon name="arquivo" [size]="16" /> Tipos de documento</button>
+    <button type="button" [class.active]="aba() === 'orgaos'" (click)="aba.set('orgaos')"><p-icon name="orgao" [size]="16" /> Órgãos e modalidades</button>
+  </nav>
+
+  @switch (aba()) {
+    @case ('usuarios') {
+      <div class="between mb-4">
+        <p class="muted small">A senha provisória aparece uma única vez. Desativar uma conta corta o acesso na hora.</p>
+        <button type="button" class="btn btn--primary" (click)="abrirConta(null)"><p-icon name="mais" [size]="16" /> Nova conta</button>
+      </div>
+      <section class="card card--flush">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Usuário</th><th>Perfil</th><th class="hide-mobile">Último acesso</th><th>Situação</th><th></th></tr></thead>
+            <tbody>
+              @for (c of contas(); track c.id) {
+                <tr>
+                  <td><div class="cell-title">{{ c.nome }}</div><div class="cell-sub">{{ c.email }}</div></td>
+                  <td>
+                    <span class="badge badge--plain" [class.badge--brand]="c.papel === 'admin'" [class.badge--brass]="c.papel === 'orgao'">{{ c.papel_label }}</span>
+                    @if (c.orgao_nome) { <div class="cell-sub">{{ c.orgao_nome }}</div> }
+                  </td>
+                  <td class="hide-mobile small">{{ c.last_login ? (c.last_login | relativo) : 'nunca' }}</td>
+                  <td>
+                    @if (!c.is_active) { <span class="badge">Desativada</span> }
+                    @else if (c.deve_trocar_senha) { <span class="badge badge--warn">Senha provisória</span> }
+                    @else { <span class="badge badge--ok">Ativa</span> }
+                    @if (c.mfa_ativo) { <span class="badge badge--brand badge--plain ml-1" title="Login em duas etapas"><p-icon name="escudo-check" [size]="11" /> 2 etapas</span> }
+                  </td>
+                  <td class="num">
+                    <div class="row" style="justify-content: flex-end">
+                      @if (c.papel === 'profissional' || c.papel === 'cliente') {
+                        <button type="button" class="btn btn--sm" (click)="abrirAcessos(c)"><p-icon name="escudo" [size]="14" /> Acessos</button>
+                      }
+                      @if (c.mfa_ativo) {
+                        <button type="button" class="btn btn--ghost btn--sm btn--icon" [attr.aria-label]="'Redefinir duas etapas de ' + c.nome" title="Redefinir login em duas etapas" (click)="redefinirMfa(c)"><p-icon name="celular" [size]="15" /></button>
+                      }
+                      <button type="button" class="btn btn--ghost btn--sm btn--icon" [attr.aria-label]="'Nova senha provisória para ' + c.nome" title="Nova senha provisória" (click)="gerarSenha(c)"><p-icon name="chave" [size]="15" /></button>
+                      <button type="button" class="btn btn--ghost btn--sm btn--icon" [attr.aria-label]="'Editar ' + c.nome" (click)="abrirConta(c)"><p-icon name="lapis" [size]="15" /></button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="perfis mt-4">
+        @for (p of papeis; track p.valor) {
+          <div class="perfil"><strong>{{ p.nome }}</strong><span class="small muted">{{ p.desc }}</span></div>
+        }
+      </div>
+    }
+
+    @case ('integracoes') {
+      <div class="mb-5 grid gap-4 lg:grid-cols-3">
+        <div class="rounded-xl border border-brand-200 bg-surface p-5 lg:col-span-2">
+          <p class="flex items-center gap-2 font-semibold text-brand-700"><p-icon name="codigo" [size]="18" /> Plataforma integradora do Hub de Moradia</p>
+          <p class="mt-1.5 text-[0.8125rem] text-ink-600">
+            Sistemas externos consultam a situação dos empreendimentos e registram exigências por API (metadados e hashes SHA-256).
+          </p>
+          <div class="mt-4 flex flex-wrap gap-2">
+            <a class="btn btn--primary btn--sm" href="/api/docs" target="_blank" rel="noopener"><p-icon name="externo" [size]="14" /> Documentação OpenAPI</a>
+            <a class="btn btn--sm" href="/api/schema" target="_blank" rel="noopener">Esquema (YAML)</a>
+          </div>
+        </div>
+        <div class="rounded-xl border border-ink-200 bg-surface p-5">
+          <p class="text-xs font-semibold tracking-wider text-ink-500 uppercase">Exemplo de chamada</p>
+          <pre class="mt-2 overflow-x-auto rounded-lg bg-ink-900 p-3 font-mono text-[11.5px] leading-relaxed text-brand-100">curl -H "Authorization: Bearer prumo_…" \
+  https://…/api/v1/empreendimentos</pre>
+        </div>
+      </div>
+
+      <div class="between mb-4">
+        <p class="muted small">Cada chave aparece uma única vez. Guarde-a num cofre de segredos.</p>
+        <button type="button" class="btn btn--primary" (click)="abrirChave()"><p-icon name="mais" [size]="16" /> Nova chave</button>
+      </div>
+      <section class="card card--flush">
+        @if (chaves().length) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Integração</th><th>Escopos</th><th class="hide-mobile">Último uso</th><th>Situação</th><th></th></tr></thead>
+              <tbody>
+                @for (c of chaves(); track c.id) {
+                  <tr>
+                    <td><div class="cell-title">{{ c.nome }}</div><div class="cell-sub mono">prumo_{{ c.prefixo }}_••••@if (c.orgao_nome) { · {{ c.orgao_nome }} }</div></td>
+                    <td><div class="flex flex-wrap gap-1">@for (e of c.escopos; track e) { <span class="badge badge--plain">{{ nomeEscopo(e) }}</span> }</div></td>
+                    <td class="hide-mobile small">{{ c.ultimo_uso ? (c.ultimo_uso | relativo) : 'nunca' }}</td>
+                    <td>@if (c.ativa) { <span class="badge badge--ok">Ativa</span> } @else { <span class="badge">Revogada</span> }</td>
+                    <td class="num">@if (c.ativa) { <button type="button" class="btn btn--sm" (click)="revogarChave(c)">Revogar</button> }</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <span class="grid size-12 place-items-center rounded-xl bg-brand-50 text-brand-600"><p-icon name="codigo" [size]="22" /></span>
+            <p class="font-semibold">Nenhuma integração cadastrada</p>
+            <p class="max-w-md text-[0.8125rem] text-ink-500">Crie uma chave para conectar o sistema da prefeitura, da CAIXA ou de outra GovTech.</p>
+          </div>
+        }
+      </section>
+    }
+
+    @case ('modelos') {
+      <div class="callout callout--neutral mb-4"><p-icon name="info" [size]="16" />
+        <span>Modelo ativo não é editado: crie uma nova versão (rascunho), ajuste e ative. Empreendimentos existentes mantêm a versão que receberam.</span>
+      </div>
+      <section class="card card--flush">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Modelo</th><th>Versão</th><th>Situação</th><th class="num">Etapas</th><th class="num">Empreend.</th><th></th></tr></thead>
+            <tbody>
+              @for (m of apoio.modelos(); track m.id) {
+                <tr>
+                  <td class="cell-title">{{ m.nome }}<div class="cell-sub">{{ m.descricao }}</div></td>
+                  <td>v{{ m.versao }}</td>
+                  <td><span class="badge" [class.badge--ok]="m.situacao === 'ativo'" [class.badge--warn]="m.situacao === 'rascunho'">{{ m.situacao }}</span></td>
+                  <td class="num">{{ m.total_etapas }}</td>
+                  <td class="num">{{ m.total_empreendimentos }}</td>
+                  <td class="num">
+                    <div class="row" style="justify-content: flex-end">
+                      <button type="button" class="btn btn--sm" (click)="abrirModelo(m)"><p-icon name="olho" [size]="14" /> Etapas</button>
+                      @if (m.situacao === 'ativo') { <button type="button" class="btn btn--sm" (click)="novaVersao(m)">Nova versão</button> }
+                      @if (m.situacao === 'rascunho') { <button type="button" class="btn btn--sm btn--primary" (click)="ativar(m)">Ativar</button> }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('tipos') {
+      <p class="muted small mb-4">A validade usual de cada tipo não é pré-configurada: ela é informada pela própria versão do documento, para não transformar prazos informais em regra.</p>
+      <section class="card card--flush">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Tipo de documento</th><th>Titular</th><th class="hide-mobile">Fase</th><th>Classificação</th><th class="hide-mobile">Fonte</th></tr></thead>
+            <tbody>
+              @for (t of apoio.tipos(); track t.id) {
+                <tr>
+                  <td class="cell-title">{{ t.nome }}</td>
+                  <td class="small">{{ t.titular }}</td>
+                  <td class="hide-mobile small">{{ t.fase_label }}</td>
+                  <td><p-status tipo="classificacao" [valor]="t.classificacao" /></td>
+                  <td class="hide-mobile xsmall muted">{{ t.fonte }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    @case ('orgaos') {
+      <div class="grid-2">
+        <section class="card">
+          <header class="card__header"><h2>Órgãos</h2><button type="button" class="btn btn--sm" (click)="orgaoForm.set(true)"><p-icon name="mais" [size]="14" /> Órgão</button></header>
+          <ul class="list">
+            @for (o of apoio.orgaos(); track o.id) {
+              <li class="linha"><p-icon name="orgao" [size]="16" class="muted" /><div class="linha__main"><div class="linha__title">{{ o.nome }}</div><div class="linha__meta">{{ o.tipo_label }}{{ o.uf ? ' · ' + o.uf : '' }}</div></div></li>
+            }
+          </ul>
+        </section>
+        <section class="card">
+          <header class="card__header"><h2>Modalidades</h2></header>
+          <ul class="list">
+            @for (m of apoio.modalidades(); track m.id) {
+              <li class="linha"><div class="linha__main"><div class="linha__title">{{ m.nome }}</div><div class="linha__meta">{{ m.descricao }}</div></div><p-status tipo="classificacao" [valor]="m.classificacao" /></li>
+            }
+          </ul>
+        </section>
+      </div>
+    }
+  }
+</div>
+
+<!-- Conta -->
+<p-modal [aberto]="!!contaForm()" [titulo]="contaForm() === 'nova' ? 'Nova conta' : 'Editar conta'" (fechar)="contaForm.set(null)">
+  <form id="form-conta" class="form-grid" (ngSubmit)="salvarConta()">
+    @if (erro()) { <div class="callout callout--risk span-2" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    <div class="field span-2"><label class="field__label" for="co-nome">Nome<span class="req">*</span></label><input id="co-nome" name="nome" class="input" [(ngModel)]="conta.nome" /></div>
+    <div class="field"><label class="field__label" for="co-email">E-mail<span class="req">*</span></label><input id="co-email" name="email" type="email" class="input" [(ngModel)]="conta.email" /></div>
+    <div class="field"><label class="field__label" for="co-tel">Telefone</label><input id="co-tel" name="tel" class="input" [(ngModel)]="conta.telefone" /></div>
+    <fieldset class="span-2 perfis-escolha">
+      <legend class="field__label">Perfil de acesso</legend>
+      @for (p of papeis; track p.valor) {
+        <label class="check"><input type="radio" name="papel" [value]="p.valor" [(ngModel)]="conta.papel" /><span><strong>{{ p.nome }}</strong><small>{{ p.desc }}</small></span></label>
+      }
+    </fieldset>
+    @if (conta.papel === 'orgao') {
+      <div class="field span-2">
+        <label class="field__label" for="co-orgao">Órgão representado<span class="req">*</span></label>
+        <select id="co-orgao" name="orgao" class="select" [(ngModel)]="conta.orgao">
+          <option [ngValue]="null">Selecione…</option>
+          @for (o of apoio.orgaos(); track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+        </select>
+        <span class="field__hint">Depois, conceda acesso aos empreendimentos em que o órgão atua.</span>
+      </div>
+    }
+    @if (contaForm() !== 'nova') {
+      <label class="check span-2"><input type="checkbox" name="ativo" [(ngModel)]="conta.is_active" /><span><strong>Conta ativa</strong><small>Desativar corta o acesso imediatamente.</small></span></label>
+    }
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="contaForm.set(null)">Cancelar</button>
+    <button type="submit" form="form-conta" class="btn btn--primary" [disabled]="!conta.nome || !conta.email">{{ contaForm() === 'nova' ? 'Criar conta' : 'Salvar' }}</button>
+  </ng-container>
+</p-modal>
+
+<!-- Senha gerada -->
+<p-modal [aberto]="!!senhaGerada()" titulo="Senha provisória" tamanho="sm" (fechar)="senhaGerada.set(null)">
+  @if (senhaGerada(); as s) {
+    <div class="stack">
+      <p>Entregue a senha abaixo para <strong>{{ s.nome }}</strong> por um canal seguro. Ela aparece <strong>uma única vez</strong> e será trocada no primeiro acesso.</p>
+      <div class="senha"><code>{{ s.senha }}</code><button type="button" class="btn btn--sm" (click)="copiar(s.senha)"><p-icon name="copiar" [size]="14" /> Copiar</button></div>
+    </div>
+  }
+  <ng-container ngProjectAs="[rodape]"><button type="button" class="btn btn--primary" (click)="senhaGerada.set(null)">Entendi</button></ng-container>
+</p-modal>
+
+<!-- Acessos -->
+<p-modal [aberto]="!!contaAcessos()" variante="lateral" [titulo]="'Acessos de ' + (contaAcessos()?.nome ?? '')"
+         [subtitulo]="contaAcessos()?.papel === 'cliente' ? 'Clientes só consultam os empreendimentos autorizados.' : contaAcessos()?.papel === 'orgao' ? 'O órgão registra exigências e decisões nos próprios protocolos destes empreendimentos.' : 'Profissionais podem receber permissão de registro.'" (fechar)="contaAcessos.set(null)">
+  <div class="stack-lg">
+    @if (erro()) { <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    <section class="acao">
+      <h3>Conceder acesso</h3>
+      <select class="select" aria-label="Empreendimento" [(ngModel)]="novoAcesso.empreendimento">
+        <option [ngValue]="null">Selecione o empreendimento…</option>
+        @for (e of empreendimentos(); track e.id) { <option [ngValue]="e.id">{{ e.nome }}</option> }
+      </select>
+      @if (contaAcessos()?.papel === 'profissional') {
+        <label class="check"><input type="checkbox" [(ngModel)]="novoAcesso.pode_registrar" /><span>Pode registrar documentos, evidências, pendências, protocolos e respostas</span></label>
+      }
+      <div><button type="button" class="btn btn--primary btn--sm" [disabled]="!novoAcesso.empreendimento" (click)="conceder()">Conceder</button></div>
+    </section>
+    <section>
+      <h3 class="mb-4">Acessos</h3>
+      <ul class="list lista-acessos">
+        @for (a of acessos(); track a.id) {
+          <li class="linha">
+            <div class="linha__main">
+              <div class="linha__title" [class.muted]="!a.ativo">{{ a.empreendimento_nome }}</div>
+              <div class="linha__meta">
+                {{ a.pode_registrar ? 'Consulta e registro' : 'Somente consulta' }} · desde {{ a.concedido_em | dataBr }}
+                @if (!a.ativo) { · revogado em {{ a.revogado_em | dataBr }} }
+              </div>
+            </div>
+            @if (a.ativo) { <button type="button" class="btn btn--sm" (click)="revogar(a)">Revogar</button> } @else { <span class="badge">Revogado</span> }
+          </li>
+        } @empty {
+          <li class="muted small">Nenhum acesso concedido.</li>
+        }
+      </ul>
+    </section>
+  </div>
+</p-modal>
+
+<!-- Etapas do modelo -->
+<p-modal [aberto]="!!modeloAberto()" variante="lateral" tamanho="lg" [titulo]="(modeloAberto()?.nome ?? '') + ' · v' + (modeloAberto()?.versao ?? '')"
+         subtitulo="Cada etapa indica a natureza da sua fonte. Nada que não seja norma oficial conferida é exigência legal." (fechar)="modeloAberto.set(null)">
+  @if (!etapasModelo().length) { <div class="skeleton" style="height: 400px"></div> }
+  <ul class="list etapas-modelo">
+    @for (e of etapasModelo(); track e.id) {
+      <li class="linha">
+        <span class="tag">{{ e.codigo }}</span>
+        <div class="linha__main">
+          <div class="linha__title">{{ e.nome }}</div>
+          <div class="linha__meta">
+            <span>{{ e.fase_label }}</span>
+            <span>{{ e.condicao_label }}</span>
+            @if (e.depende_de.length) { <span>depende de {{ e.depende_de.join(', ') }}</span> }
+          </div>
+          <div class="xsmall muted mt-2">{{ e.fonte }}</div>
+          @if (e.documentos_esperados.length) { <div class="xsmall mt-2"><p-icon name="arquivo" [size]="12" /> {{ e.documentos_esperados.join(' · ') }}</div> }
+        </div>
+        <p-status tipo="classificacao" [valor]="e.classificacao" />
+      </li>
+    }
+  </ul>
+</p-modal>
+
+<!-- Órgão -->
+<p-modal [aberto]="orgaoForm()" titulo="Novo órgão" (fechar)="orgaoForm.set(false)">
+  <form id="form-orgao" class="form-grid" (ngSubmit)="salvarOrgao()">
+    <div class="field span-2"><label class="field__label" for="or-nome">Nome<span class="req">*</span></label><input id="or-nome" name="nome" class="input" [(ngModel)]="orgao.nome" /></div>
+    <div class="field">
+      <label class="field__label" for="or-tipo">Tipo</label>
+      <select id="or-tipo" name="tipo" class="select" [(ngModel)]="orgao.tipo">
+        <option value="caixa">CAIXA</option><option value="prefeitura">Prefeitura</option><option value="cartorio">Cartório</option>
+        <option value="ambiental">Órgão ambiental</option><option value="concessionaria">Concessionária</option><option value="bombeiros">Corpo de Bombeiros</option>
+        <option value="junta">Junta Comercial</option><option value="receita">Receita Federal</option><option value="outro">Outro</option>
+      </select>
+    </div>
+    <div class="field"><label class="field__label" for="or-uf">UF</label><input id="or-uf" name="uf" class="input" maxlength="2" [(ngModel)]="orgao.uf" /></div>
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="orgaoForm.set(false)">Cancelar</button>
+    <button type="submit" form="form-orgao" class="btn btn--primary" [disabled]="!orgao.nome">Cadastrar</button>
+  </ng-container>
+</p-modal>
+
+<!-- Nova chave -->
+<p-modal [aberto]="chaveForm()" titulo="Nova chave de integração" subtitulo="Conceda só os escopos necessários (menor privilégio)." tamanho="lg" (fechar)="chaveForm.set(false)">
+  <div class="stack">
+    @if (erro()) { <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    <div class="field">
+      <label class="field__label" for="ch-nome">Nome da integração<span class="req">*</span></label>
+      <input id="ch-nome" class="input" [(ngModel)]="chave.nome" placeholder="Ex.: Sistema de aprovação de projetos — PMT" />
+    </div>
+    <fieldset class="grid gap-2 sm:grid-cols-2">
+      <legend class="field__label mb-2">Escopos<span class="req">*</span></legend>
+      @for (e of escopos; track e.valor) {
+        <label class="flex cursor-pointer gap-3 rounded-lg border p-3 transition" [class]="chave.escopos.has(e.valor) ? 'border-brand-500 bg-brand-50' : 'border-ink-200 hover:border-ink-300'">
+          <input type="checkbox" class="mt-0.5 size-4 accent-brand-600" [checked]="chave.escopos.has(e.valor)" (change)="alternarEscopo(e.valor)" />
+          <span><span class="block text-sm font-medium">{{ e.nome }}</span><span class="block text-xs text-ink-500">{{ e.desc }}</span></span>
+        </label>
+      }
+    </fieldset>
+    <div class="form-grid">
+      <div class="field">
+        <label class="field__label" for="ch-orgao">Órgão (opcional)</label>
+        <select id="ch-orgao" class="select" [(ngModel)]="chave.orgao">
+          <option [ngValue]="null">— Nenhum —</option>
+          @for (o of apoio.orgaos(); track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+        </select>
+        <span class="field__hint">Com órgão, a chave só vê empreendimentos com protocolos nele. Obrigatório para registrar exigências.</span>
+      </div>
+      <div class="field">
+        <label class="field__label" for="ch-emps">Restringir a empreendimentos</label>
+        <select id="ch-emps" class="select h-auto" multiple size="4" [(ngModel)]="chave.empreendimentos">
+          @for (e of empreendimentos(); track e.id) { <option [ngValue]="e.id">{{ e.nome }}</option> }
+        </select>
+        <span class="field__hint">Nenhum selecionado = toda a carteira ativa.</span>
+      </div>
+    </div>
+  </div>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="chaveForm.set(false)">Cancelar</button>
+    <button type="button" class="btn btn--primary" [disabled]="!chave.nome || !chave.escopos.size" (click)="salvarChave()">Gerar chave</button>
+  </ng-container>
+</p-modal>
+
+<p-modal [aberto]="!!chaveGerada()" titulo="Chave gerada" tamanho="md" (fechar)="chaveGerada.set(null)">
+  @if (chaveGerada(); as c) {
+    <div class="stack">
+      <div class="callout callout--warn"><p-icon name="alerta" [size]="16" /><span>Copie agora. <strong>Esta chave não será exibida de novo</strong> — o Prumo guarda apenas o hash.</span></div>
+      <div class="flex items-center gap-2 rounded-lg border border-ink-200 bg-ink-50 p-3">
+        <code class="min-w-0 flex-1 font-mono text-[13px] break-all">{{ c.chave }}</code>
+        <button type="button" class="btn btn--sm" (click)="copiar(c.chave!)"><p-icon name="copiar" [size]="14" /> Copiar</button>
+      </div>
+      <p class="text-xs text-ink-500">Envie no cabeçalho: <code>Authorization: Bearer {{ '{' }}chave{{ '}' }}</code></p>
+    </div>
+  }
+  <ng-container ngProjectAs="[rodape]"><button type="button" class="btn btn--primary" (click)="chaveGerada.set(null)">Concluído</button></ng-container>
+</p-modal>

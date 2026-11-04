@@ -1,0 +1,382 @@
+<div class="page">
+  @if (carregando()) {
+    <div class="skeleton h-[160px] rounded-[22px]"></div>
+    <div class="stats mt-4">@for (i of [1, 2, 3, 4]; track i) { <div class="skeleton h-28"></div> }</div>
+    <div class="mt-4 grid gap-4 lg:grid-cols-12">
+      <div class="skeleton h-[520px] lg:col-span-7"></div>
+      <div class="skeleton h-[520px] lg:col-span-5"></div>
+    </div>
+  } @else if (visao(); as v) {
+    <section class="hero agente-hero min-h-[164px]! py-6!" aria-label="Agente Prumo">
+      <div class="hero__text">
+        <p class="hero__eyebrow">Agente Prumo · verificação contínua</p>
+        <h1 class="hero__title text-[2.125rem]!">Seu processo, auditado<span class="hero__dot">.</span></h1>
+        <p class="hero__lead">Status, documentos, prazos e prioridades — em uma conversa só.</p>
+        <div class="hero__actions">
+          <button type="button" class="btn btn--lime btn--sm" (click)="verificar()" [disabled]="verificando()">
+            <p-icon name="raio" [size]="15" /> {{ verificando() ? 'Verificando…' : 'Verificar agora' }}
+          </button>
+          <a class="btn btn--glass btn--sm" routerLink="/prazos"><p-icon name="calendario" [size]="15" /> Ver prazos</a>
+          @if (v.ultima_verificacao) {
+            <span class="hero__meta">Última verificação {{ v.ultima_verificacao | relativo }}</span>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="stats mt-4" aria-label="Indicadores do agente">
+      <button type="button" class="stat text-left" [class.stat--risk]="v.resumo.criticos" (click)="abaInferior.set('processos')">
+        <span class="stat__top"><span class="stat__label">Processos críticos</span><span class="stat__icon"><p-icon name="alerta" [size]="16" /></span></span>
+        <span class="stat__value">{{ v.resumo.criticos }}</span>
+        <span class="stat__hint">{{ v.resumo.atencao }} em atenção · {{ v.resumo.em_dia }} em dia</span>
+      </button>
+      <button type="button" class="stat text-left" [class.stat--warn]="v.resumo.altos" (click)="abaInferior.set('achados')">
+        <span class="stat__top"><span class="stat__label">Achados altos</span><span class="stat__icon"><p-icon name="escudo" [size]="16" /></span></span>
+        <span class="stat__value">{{ v.resumo.altos }}</span>
+        <span class="stat__hint">{{ v.resumo.achados }} achados no total</span>
+      </button>
+      <button type="button" class="stat text-left" [class.stat--risk]="v.resumo.documentos_vencidos" (click)="abaInferior.set('achados')">
+        <span class="stat__top"><span class="stat__label">Documentos vencidos</span><span class="stat__icon"><p-icon name="arquivo" [size]="16" /></span></span>
+        <span class="stat__value">{{ v.resumo.documentos_vencidos }}</span>
+        <span class="stat__hint">{{ v.resumo.documentos_a_vencer }} vencem em 30 dias</span>
+      </button>
+      <div class="stat" [class.stat--warn]="v.resumo.notificacoes_nao_lidas">
+        <span class="stat__top"><span class="stat__label">Notificações</span><span class="stat__icon"><p-icon name="sino" [size]="16" /></span></span>
+        <span class="stat__value">{{ v.resumo.notificacoes_nao_lidas }}</span>
+        <span class="stat__hint">não lidas · {{ v.notificacoes.total }} ativas</span>
+      </div>
+    </section>
+
+    <div class="mt-4 grid gap-4 lg:grid-cols-12">
+      <!-- Conversa -->
+      <section class="card agente-chat lg:col-span-7" aria-labelledby="t-chat">
+        <header class="card__header">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile"><p-icon name="raio" [size]="17" /></span>
+            <div>
+              <h2 id="t-chat">Conversa com o agente</h2>
+              <p class="card__subtitle">Pergunte em linguagem natural</p>
+            </div>
+          </div>
+          <span class="badge badge--ok badge--plain"><span class="agente-online"></span> online</span>
+        </header>
+
+        <div #corpoChat class="agente-chat__corpo">
+          @if (!conversa().length) {
+            <div class="agente-msg">
+              <span class="agente-msg__avatar"><p-icon name="raio" [size]="15" /></span>
+              <div class="agente-msg__bubble">
+                <p class="agente-msg__texto">Olá, {{ primeiroNome() }}. Eu verifico o status dos processos, valido documentos e prazos, gero notificações e organizo as prioridades no quadrante.</p>
+                <p class="agente-msg__texto">Pergunte pelo nome de um empreendimento ou use uma sugestão abaixo.</p>
+              </div>
+            </div>
+          }
+
+          @for (m of conversa(); track m.id) {
+            <div class="agente-msg" [class.agente-msg--user]="m.papel === 'usuario'">
+              <span class="agente-msg__avatar">
+                @if (m.papel === 'agente') { <p-icon name="raio" [size]="15" /> } @else { {{ primeiroNome().charAt(0) }} }
+              </span>
+              <div class="agente-msg__bubble">
+                <p class="agente-msg__texto">{{ formatar(m.conteudo) }}</p>
+                @if (cartoes(m).length) {
+                  <div class="agente-cartoes">
+                    @for (c of cartoes(m); track c.titulo) {
+                      <button type="button" class="agente-cartao" (click)="abrirLink(c.link)">
+                        <span [class]="'badge ' + gravidadeClasse(c.gravidade)">{{ c.gravidade }}</span>
+                        <span class="min-w-0 flex-1 text-left">
+                          <strong>{{ c.titulo }}</strong>
+                          <small>{{ c.detalhe }}</small>
+                        </span>
+                        <p-icon name="chevron-direita" [size]="14" />
+                      </button>
+                    }
+                  </div>
+                }
+                <span class="agente-msg__hora">{{ hora(m.criada_em) }}</span>
+              </div>
+            </div>
+          }
+
+          @if (enviando()) {
+            <div class="agente-msg">
+              <span class="agente-msg__avatar"><p-icon name="raio" [size]="15" /></span>
+              <div class="agente-msg__bubble agente-msg__digitando"><i></i><i></i><i></i></div>
+            </div>
+          }
+        </div>
+
+        <div class="agente-chat__sugestoes">
+          @for (s of sugestoes(); track s) {
+            <button type="button" class="agente-chip" (click)="usarSugestao(s)">{{ s }}</button>
+          }
+        </div>
+
+        <form class="agente-chat__form" (ngSubmit)="enviar()">
+          <textarea name="mensagem" rows="1" placeholder="Pergunte sobre um processo, documento ou prazo…"
+                    [ngModel]="texto()" (ngModelChange)="texto.set($event)" (keydown)="enviarComEnter($event)"></textarea>
+          <button type="submit" class="btn btn--primary btn--icon" [disabled]="!texto().trim() || enviando()" aria-label="Enviar mensagem">
+            <p-icon name="enviar" [size]="16" />
+          </button>
+        </form>
+      </section>
+
+      <!-- Notificações + dossiê -->
+      <aside class="flex min-w-0 flex-col gap-4 lg:col-span-5">
+        <section class="card" aria-labelledby="t-notif">
+          <header class="card__header">
+            <div class="flex items-center gap-3">
+              <span class="icon-tile accent"><p-icon name="sino" [size]="17" /></span>
+              <div>
+                <h2 id="t-notif">Notificações</h2>
+                <p class="card__subtitle">{{ naoLidas() }} não lida(s)</p>
+              </div>
+            </div>
+            @if (naoLidas()) {
+              <button type="button" class="btn btn--ghost btn--sm" (click)="marcarTodas()">Marcar lidas</button>
+            }
+          </header>
+          <ul class="agente-notif">
+            @for (n of notificacoes(); track n.id) {
+              <li>
+                <button type="button" class="agente-notif__item" [class.agente-notif__item--lida]="n.lida" (click)="abrirNotificacao(n)">
+                  <span [class]="'agente-notif__dot agente-notif__dot--' + (n.gravidade === 'critica' || n.gravidade === 'alta' ? 'risk' : n.gravidade === 'media' ? 'warn' : 'info')"></span>
+                  <span class="min-w-0 flex-1 text-left">
+                    <span class="block text-sm font-medium leading-snug text-ink-900">{{ n.titulo }}</span>
+                    <span class="mt-0.5 block text-xs text-ink-500">{{ n.empreendimento_nome }} · {{ n.criada_em | relativo }}</span>
+                  </span>
+                  @if (!n.lida) { <span class="mt-1.5 size-1.5 flex-none rounded-full bg-brand-500"></span> }
+                </button>
+              </li>
+            } @empty {
+              <li><p-empty titulo="Nada pendente" texto="O agente não encontrou achados ativos." icone="check-circulo" [compacto]="true" /></li>
+            }
+          </ul>
+        </section>
+
+        <section class="card" aria-labelledby="t-edital">
+          <header class="card__header">
+            <div class="flex items-center gap-3">
+              <span class="icon-tile info"><p-icon name="escudo-check" [size]="17" /></span>
+              <div>
+                <h2 id="t-edital">Dossiê CAIXA</h2>
+                <p class="card__subtitle">Edital LC 0243/7081-2026 · item 9</p>
+              </div>
+            </div>
+          </header>
+          <div class="card__body">
+            <p class="text-xs leading-relaxed text-ink-500">Confere a habilitação jurídica, fiscal, econômico-financeira e as declarações da empresa proponente.</p>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <select class="input min-w-0 flex-1" [ngModel]="editalProcesso()" (ngModelChange)="editalProcesso.set(+$event); validarEdital()" aria-label="Empreendimento para validar o dossiê">
+                @for (p of processos(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+              </select>
+              <button type="button" class="btn btn--primary btn--sm" (click)="validarEdital()" [disabled]="validandoEdital()">
+                <p-icon name="escudo-check" [size]="15" /> {{ validandoEdital() ? 'Validando…' : 'Validar' }}
+              </button>
+              @if (editalProcesso()) {
+                <a class="btn btn--sm" [href]="urlPacoteEdital()" title="Baixar pacote ZIP de Habilitação CAIXA com Manifesto SHA-256">
+                  <p-icon name="baixar" [size]="14" /> ZIP
+                </a>
+              }
+            </div>
+
+            @if (edital(); as e) {
+              <div class="mt-4 grid grid-cols-4 gap-2 text-center">
+                <div class="agente-mini"><strong>{{ e.resumo.ok }}</strong><span>ok</span></div>
+                <div class="agente-mini agente-mini--warn"><strong>{{ e.resumo.faltantes }}</strong><span>faltam</span></div>
+                <div class="agente-mini agente-mini--risk"><strong>{{ e.resumo.vencidos }}</strong><span>vencidos</span></div>
+                <div class="agente-mini"><strong>{{ e.resumo.pendentes }}</strong><span>pendentes</span></div>
+              </div>
+              <ul class="agente-edital">
+                @for (item of e.itens; track item.requisito) {
+                  <li>
+                    <span [class]="'badge ' + (item.situacao === 'ok' ? 'badge--ok' : item.situacao === 'vencido' ? 'badge--risk' : 'badge--warn')">{{ item.situacao }}</span>
+                    <span class="min-w-0 flex-1">
+                      <strong>{{ item.requisito }}</strong>
+                      <small>{{ item.grupo }} · {{ item.detalhe }}</small>
+                    </span>
+                    @if (item.modelo_declaracao && item.situacao !== 'ok') {
+                      <button type="button" class="btn btn--ghost btn--sm" [disabled]="validandoEdital()" (click)="gerarDeclaracaoNoAgente(item.modelo_declaracao!)">
+                        Gerar PDF
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Seção inferior unificada em abas para evitar empilhamento excessivo -->
+    <div class="mt-5">
+      <div class="between mb-3 flex-wrap gap-2">
+        <div class="segmented" role="group" aria-label="Visões de análise do agente">
+          <button type="button" [class.active]="abaInferior() === 'quadrante'" (click)="abaInferior.set('quadrante')">
+            <p-icon name="camadas" [size]="14" /> Quadrante de prioridades
+          </button>
+          <button type="button" [class.active]="abaInferior() === 'processos'" (click)="abaInferior.set('processos')">
+            <p-icon name="predio" [size]="14" /> Processos monitorados ({{ processos().length }})
+          </button>
+          <button type="button" [class.active]="abaInferior() === 'achados'" (click)="abaInferior.set('achados')">
+            <p-icon name="arquivo-check" [size]="14" /> Achados documentais
+            @if (documentos().length) { <span class="badge badge--warn badge--plain ml-1">{{ documentos().length }}</span> }
+          </button>
+        </div>
+      </div>
+
+      @switch (abaInferior()) {
+        @case ('quadrante') {
+          <section class="card" aria-labelledby="t-quadrante">
+            <header class="card__header">
+              <div class="flex items-center gap-3">
+                <span class="icon-tile violet"><p-icon name="camadas" [size]="17" /></span>
+                <div>
+                  <h2 id="t-quadrante">Quadrante de prioridades</h2>
+                  <p class="card__subtitle">Impacto × urgência · clique em um processo para abrir</p>
+                </div>
+              </div>
+              <span class="badge badge--brand badge--plain">risco 0–100</span>
+            </header>
+            <div class="agente-quadrante">
+              <div class="agente-quadrante__plano" role="img" aria-label="Matriz de impacto e urgência dos processos">
+                <span class="agente-quadrante__rotulo q-agir">Agir agora</span>
+                <span class="agente-quadrante__rotulo q-planejar">Planejar</span>
+                <span class="agente-quadrante__rotulo q-resolver">Resolver rápido</span>
+                <span class="agente-quadrante__rotulo q-monitorar">Monitorar</span>
+                <span class="agente-quadrante__linha agente-quadrante__linha--h"></span>
+                <span class="agente-quadrante__linha agente-quadrante__linha--v"></span>
+
+                @for (p of processos(); track p.id) {
+                  <button type="button" class="agente-pin" [class]="'agente-pin agente-pin--' + corStatus(p.status)"
+                          [class.agente-pin--esq]="p.urgencia > 50"
+                          [style.left.%]="posX(p)" [style.top.%]="posY(p)" (click)="abrirProcesso(p.id)"
+                          [attr.title]="p.nome + ' · risco ' + p.risco + '/100'">
+                    <span class="agente-pin__dot"></span>
+                    <span class="agente-pin__nome">{{ p.nome }}</span>
+                  </button>
+                }
+
+                <span class="agente-quadrante__eixo agente-quadrante__eixo--x">urgência →</span>
+                <span class="agente-quadrante__eixo agente-quadrante__eixo--y">impacto →</span>
+              </div>
+
+              <div class="agente-quadrante__lado">
+                @for (q of v.quadrante; track q.chave) {
+                  <div [class]="'agente-quadrante__grupo agente-quadrante__grupo--' + q.tom">
+                    <div class="flex items-center justify-between gap-2">
+                      <strong>{{ q.titulo }}</strong>
+                      <span class="badge badge--plain">{{ q.total }}</span>
+                    </div>
+                    <p>{{ q.descricao }}</p>
+                    @for (p of q.itens; track p.id) {
+                      <button type="button" class="agente-quadrante__item" (click)="abrirProcesso(p.id)">
+                        <span class="truncate">{{ p.nome }}</span>
+                        <span class="font-mono text-xs">{{ p.risco }}</span>
+                      </button>
+                    } @empty {
+                      <p class="text-xs text-ink-400">Nenhum processo neste quadrante.</p>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+        }
+
+        @case ('processos') {
+          <section class="card" aria-labelledby="t-processos">
+            <header class="card__header">
+              <div class="flex items-center gap-3">
+                <span class="icon-tile"><p-icon name="predio" [size]="17" /></span>
+                <div>
+                  <h2 id="t-processos">Processos monitorados</h2>
+                  <p class="card__subtitle">Status, progresso e próximo prazo</p>
+                </div>
+              </div>
+              @if (v.ultima_verificacao) { <span class="text-xs text-ink-500">verificado {{ v.ultima_verificacao | relativo }}</span> }
+            </header>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Processo</th><th>Status</th><th>Fase</th><th>Progresso</th><th>Pendências</th><th>Documentos</th><th>Próximo prazo</th><th>Risco</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (p of processos(); track p.id) {
+                    <tr class="is-link" (click)="abrirProcesso(p.id)">
+                      <td>
+                        <div class="cell-title">{{ p.nome }}</div>
+                        <div class="cell-sub">{{ p.empresa }}</div>
+                      </td>
+                      <td><span [class]="'badge ' + statusClasse(p.status)">{{ p.status_label }}</span></td>
+                      <td>{{ p.fase_nome }}</td>
+                      <td>
+                        <div class="flex items-center gap-2">
+                          <p-progress class="w-24" [valor]="p.progresso.percentual" [rotulo]="'Progresso de ' + p.nome" />
+                          <span class="text-xs tabular">{{ p.progresso.percentual }}%</span>
+                        </div>
+                      </td>
+                      <td>
+                        <span [class]="p.atrasadas ? 'font-semibold text-red-700' : ''">{{ p.pendencias_abertas }}</span>
+                        <span class="text-xs text-ink-500">· {{ p.impeditivas }} imp.</span>
+                      </td>
+                      <td>
+                        <span [class]="p.documentos_vencidos ? 'font-semibold text-red-700' : ''">{{ p.documentos_vencidos }}</span>
+                        <span class="text-xs text-ink-500">venc. · {{ p.requisitos_faltando }} falta</span>
+                      </td>
+                      <td>
+                        {{ p.proximo_prazo | dataBr }}
+                        <span class="text-xs" [class]="p.dias_para_prazo !== null && p.dias_para_prazo < 0 ? 'text-red-700' : 'text-ink-500'">{{ rotuloDias(p.dias_para_prazo) }}</span>
+                      </td>
+                      <td><span class="badge badge--plain">{{ p.risco }}/100</span></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
+        }
+
+        @case ('achados') {
+          <section class="card" aria-labelledby="t-docs">
+            <header class="card__header">
+              <div class="flex items-center gap-3">
+                <span class="icon-tile warning"><p-icon name="arquivo-check" [size]="17" /></span>
+                <div>
+                  <h2 id="t-docs">Achados documentais</h2>
+                  <p class="card__subtitle">Vencidos, devolvidos e requisitos em falta</p>
+                </div>
+              </div>
+              <span class="badge badge--plain">{{ documentos().length }} achado(s)</span>
+            </header>
+            <ul class="agente-achados">
+              @for (a of documentos(); track a.chave) {
+                <li>
+                  <button type="button" class="agente-achado" (click)="abrirLink(a.link)">
+                    <span [class]="'badge ' + gravidadeClasse(a.gravidade)">{{ a.gravidade }}</span>
+                    <span class="min-w-0 flex-1 text-left">
+                      <strong>{{ a.titulo }}</strong>
+                      <small>{{ a.empreendimento_nome }} · {{ a.detalhe }}</small>
+                    </span>
+                    <p-icon name="chevron-direita" [size]="15" />
+                  </button>
+                </li>
+              } @empty {
+                <li><p-empty titulo="Documentos em dia" texto="Nenhum achado documental nos processos visíveis." icone="arquivo-check" [compacto]="true" /></li>
+              }
+            </ul>
+          </section>
+        }
+      }
+    </div>
+  } @else {
+    <div class="card">
+      <p-empty titulo="Nenhum processo visível" texto="O agente precisa de ao menos um empreendimento acessível para verificar." icone="predio">
+        <a routerLink="/empreendimentos" class="btn btn--primary">Ver empreendimentos</a>
+      </p-empty>
+    </div>
+  }
+</div>

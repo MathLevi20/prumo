@@ -1,0 +1,330 @@
+<div class="between mb-4 barra gap-3">
+  <div class="flex flex-wrap items-center gap-2.5">
+    <div class="segmented" role="group" aria-label="Filtrar protocolos">
+      <button type="button" [class.active]="filtro() === 'todos'" (click)="filtro.set('todos')">
+        Todos <span class="muted">({{ contagem().todos }})</span>
+      </button>
+      <button type="button" [class.active]="filtro() === 'ativos'" (click)="filtro.set('ativos')">
+        Em andamento <span class="muted">({{ contagem().ativos }})</span>
+      </button>
+      <button type="button" [class.active]="filtro() === 'exigencia'" (click)="filtro.set('exigencia')">
+        Com exigência @if (contagem().exigencia) { <span class="badge badge--risk badge--plain ml-1">{{ contagem().exigencia }}</span> }
+      </button>
+      <button type="button" [class.active]="filtro() === 'decididos'" (click)="filtro.set('decididos')">
+        Decididos <span class="muted">({{ contagem().decididos }})</span>
+      </button>
+    </div>
+
+    @if (protocolos().length > 2) {
+      <div class="input-search" style="width: 240px; max-width: 100%">
+        <p-icon name="busca" [size]="16" />
+        <input type="search" class="input" placeholder="Órgão, número ou assunto…" aria-label="Buscar protocolos"
+               [ngModel]="busca()" (ngModelChange)="busca.set($event)" />
+      </div>
+    }
+  </div>
+
+  @if (atual.emp()?.pode_registrar) {
+    <button type="button" class="btn btn--primary btn--sm" (click)="abrir('protocolo')">
+      <p-icon name="mais" [size]="15" /> Registrar protocolo
+    </button>
+  }
+</div>
+
+@if (carregando()) {
+  <div class="skeleton" style="height: 220px"></div>
+} @else {
+  <div class="stack">
+    @for (p of filtrados(); track p.id) {
+      <article class="card protocolo">
+        <header class="card__header flex-wrap">
+          <div class="grow">
+            <div class="row-wrap">
+              <h3>{{ p.orgao_nome }}</h3>
+              <p-status tipo="protocolo" [valor]="p.situacao" />
+              @if (p.etapa_info) { <span class="tag">{{ p.etapa_info.codigo }}</span> }
+            </div>
+            <p class="card__subtitle">
+              Nº <strong>{{ p.numero }}</strong> · {{ p.assunto }}
+            </p>
+          </div>
+          <div class="row-wrap">
+            <a class="btn btn--ghost btn--sm" [href]="urlPacoteProtocolo(p.id)" title="Baixar pacote ZIP deste protocolo com Manifesto SHA-256">
+              <p-icon name="baixar" [size]="14" /> Pacote (.zip)
+            </a>
+            @if ((atual.emp()?.pode_registrar || p.pode_atuar_orgao) && p.situacao !== 'deferido' && p.situacao !== 'indeferido') {
+              @if (p.pode_atuar_orgao) { <span class="badge badge--brass badge--plain"><p-icon name="orgao" [size]="12" /> Seu órgão</span> }
+              <button type="button" class="btn btn--sm" (click)="abrir('exigencia', p)"><p-icon name="alerta" [size]="14" /> Exigência</button>
+              @if (auth.interno() || p.pode_atuar_orgao) { <button type="button" class="btn btn--sm" (click)="abrir('decisao', p)"><p-icon name="carimbo" [size]="14" /> Decisão</button> }
+            }
+          </div>
+        </header>
+        <div class="card__body">
+          <div class="datas small">
+            <span><span class="muted">Protocolado em</span> <strong>{{ p.data_protocolo | dataBr }}</strong></span>
+            @if (p.dias_em_analise !== undefined && p.situacao !== 'deferido' && p.situacao !== 'indeferido') {
+              <span><span class="muted">Tempo em análise</span> <strong>{{ p.dias_em_analise }} dia(s)</strong></span>
+            }
+            @if (p.previsao_resposta) {
+              <span><span class="muted">SLA / Previsão</span> <strong>{{ p.previsao_resposta | dataBr }}</strong>
+                @if (p.situacao === 'em_analise') { <span class="muted">({{ p.previsao_resposta | prazo }})</span> }</span>
+            }
+            @if (p.documentos_info.length) { <span><span class="muted">Documentos vinculados</span> <strong>{{ p.documentos_info.length }}</strong></span> }
+          </div>
+
+          @if (p.comparativo_versoes?.length) {
+            <div class="mt-4 rounded-xl border border-ink-200 bg-surface-2 p-3.5">
+              <div class="between mb-2.5 flex-wrap gap-2">
+                <span class="text-xs font-semibold tracking-wider text-ink-600 uppercase">
+                  <p-icon name="arquivo-check" [size]="13" /> Mesa B2G · Comparador de Versões (v1 → v2) e Hashes SHA-256
+                </span>
+                <span class="xsmall muted">{{ p.comparativo_versoes!.length }} peça(s) auditada(s)</span>
+              </div>
+              <div class="grid gap-2">
+                @for (cv of p.comparativo_versoes!; track cv.documento_id) {
+                  <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ink-200 bg-surface px-3 py-2 text-xs">
+                    <div class="min-w-0 flex-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <strong class="text-ink-900">{{ cv.titulo }}</strong>
+                        @if (cv.etapa_codigo) { <span class="tag">{{ cv.etapa_codigo }}</span> }
+                        <span class="badge badge--plain xsmall">CDE: {{ cv.versao_atual.estado_cde }}</span>
+                        @if (cv.corrigido_apos_exigencia) {
+                          <span class="badge badge--brand badge--plain xsmall">Revisado: v{{ cv.versao_anterior!.numero }} → v{{ cv.versao_atual.numero }}</span>
+                        } @else {
+                          <span class="xsmall muted">v{{ cv.versao_atual.numero }}</span>
+                        }
+                      </div>
+                      @if (cv.versao_anterior; as ant) {
+                        <div class="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-500">
+                          <span>Anterior (v{{ ant.numero }}): <code class="hash">{{ ant.sha256.slice(0, 10) }}…</code>
+                            @if (ant.motivo) { ({{ ant.motivo }}) }
+                          </span>
+                          <span>→</span>
+                          <span class="font-medium text-ink-800">Vigente (v{{ cv.versao_atual.numero }}): <code class="hash">{{ cv.versao_atual.sha256.slice(0, 10) }}…</code></span>
+                        </div>
+                      } @else {
+                        <div class="mt-0.5 text-[11px] text-ink-500">
+                          SHA-256: <code class="hash">{{ cv.versao_atual.sha256.slice(0, 16) }}…</code> · {{ cv.versao_atual.situacao_label }}
+                        </div>
+                      }
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      @if (cv.versao_anterior; as ant) {
+                        <a class="btn btn--ghost btn--sm" [href]="download('/versoes/' + ant.id + '/arquivo')" title="Baixar versão anterior (v{{ ant.numero }})">
+                          v{{ ant.numero }}
+                        </a>
+                      }
+                      <a class="btn btn--sm" [href]="download('/versoes/' + cv.versao_atual.id + '/arquivo')" title="Baixar versão vigente (v{{ cv.versao_atual.numero }})">
+                        <p-icon name="baixar" [size]="13" /> v{{ cv.versao_atual.numero }}
+                      </a>
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @if (p.exigencias.length || p.decisoes.length) {
+            <ul class="timeline mt-4">
+              @for (x of p.exigencias; track x.id) {
+                <li>
+                  <span class="dot" [class.dot--risco]="exigenciaAberta(x)" [class.dot--ok]="x.situacao === 'atendida'"></span>
+                  <div class="between">
+                    <strong>Exigência recebida em {{ x.recebida_em | dataBr }}</strong>
+                    <p-status tipo="exigencia" [valor]="x.situacao" />
+                  </div>
+                  <p class="mt-1.5">{{ x.descricao }}</p>
+                  @if (x.prazo_resposta && exigenciaAberta(x)) { <p class="when">Prazo para responder: {{ x.prazo_resposta | dataBr }} · {{ x.prazo_resposta | prazo }}</p> }
+                  @for (r of x.respostas; track r.id) {
+                    <div class="sub">
+                      <p-icon name="enviar" [size]="14" />
+                      <div>
+                        <span class="small"><strong>Resposta enviada em {{ r.enviada_em | dataBr }}</strong> · {{ r.registrada_por_nome }}</span>
+                        <p class="small">{{ r.descricao }}</p>
+                        @if (r.tem_comprovante) { <a class="xsmall" [href]="download('/respostas/' + r.id + '/comprovante')"><p-icon name="baixar" [size]="12" /> {{ r.nome_original }}</a> }
+                      </div>
+                    </div>
+                  }
+                  @if (x.manifestacao) {
+                    <div class="sub" [class.sub--ok]="x.situacao === 'atendida'" [class.sub--risco]="x.situacao === 'nao_atendida'">
+                      <p-icon [name]="x.situacao === 'atendida' ? 'check-circulo' : 'alerta-circulo'" [size]="14" />
+                      <div><span class="small"><strong>Manifestação do órgão em {{ x.manifestada_em | dataBr }}</strong></span><p class="small">{{ x.manifestacao }}</p></div>
+                    </div>
+                  }
+                  <div class="row-wrap mt-2">
+                    @if (x.pendencia) { <button type="button" class="btn btn--ghost btn--sm" (click)="pendenciaAberta.set(x.pendencia)"><p-icon name="tarefas" [size]="14" /> Ver pendência</button> }
+                    @if (atual.emp()?.pode_registrar && exigenciaAberta(x)) {
+                      <button type="button" class="btn btn--sm" (click)="abrir('resposta', p, x)">Registrar resposta</button>
+                    }
+                    @if ((atual.emp()?.pode_registrar || p.pode_atuar_orgao) && x.situacao === 'respondida') {
+                      <button type="button" class="btn btn--sm btn--primary" (click)="abrir('manifestacao', p, x)">Registrar manifestação</button>
+                    }
+                  </div>
+                </li>
+              }
+              @for (d of p.decisoes; track d.id) {
+                <li>
+                  <span class="dot" [class.dot--ok]="d.tipo !== 'indeferimento'" [class.dot--risco]="d.tipo === 'indeferimento'"></span>
+                  <div class="between"><strong>{{ d.tipo_label }} em {{ d.data | dataBr }}</strong><span class="badge" [class.badge--ok]="d.tipo !== 'indeferimento'" [class.badge--risk]="d.tipo === 'indeferimento'">Decisão</span></div>
+                  <p class="mt-1.5">{{ d.descricao }}</p>
+                  <p class="when">Registrada por {{ d.registrada_por_nome }} · <a [href]="download('/decisoes/' + d.id + '/arquivo')">{{ d.nome_original }}</a> · <span class="hash">{{ d.sha256.slice(0, 12) }}…</span></p>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted small mt-3">Aguardando manifestação do órgão.</p>
+          }
+        </div>
+      </article>
+    } @empty {
+      <div class="card">
+        <p-empty icone="carimbo" [titulo]="protocolos().length ? 'Nenhum protocolo para este filtro' : 'Nenhum protocolo registrado'"
+                 [texto]="protocolos().length ? 'Altere o filtro ou limpe a busca.' : 'Registre os protocolos submetidos aos órgãos para acompanhar exigências, prazos e decisões.'">
+          @if (protocolos().length) {
+            <button type="button" class="btn" (click)="filtro.set('todos'); busca.set('')">Ver todos</button>
+          } @else if (atual.emp()?.pode_registrar) {
+            <button type="button" class="btn btn--primary" (click)="abrir('protocolo')">Registrar protocolo</button>
+          }
+        </p-empty>
+      </div>
+    }
+  </div>
+}
+
+<p-modal [aberto]="!!form()" [titulo]="titulo()" [subtitulo]="subtitulo()" (fechar)="form.set(null)">
+  <form id="form-proto" class="form-grid" (ngSubmit)="salvar()">
+    @if (erro()) { <div class="callout callout--risk span-2" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+
+    @switch (form()) {
+      @case ('protocolo') {
+        <div class="field span-2">
+          <label class="field__label" for="pr-orgao">Órgão<span class="req">*</span></label>
+          <select id="pr-orgao" name="orgao" class="select" [(ngModel)]="dados['orgao']">
+            <option [ngValue]="null">Selecione…</option>
+            @for (o of apoio.orgaos(); track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="pr-num">Número do protocolo<span class="req">*</span></label>
+          <input id="pr-num" name="numero" class="input" [(ngModel)]="dados['numero']" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="pr-data">Data do protocolo<span class="req">*</span></label>
+          <input id="pr-data" name="data" type="date" class="input" [(ngModel)]="dados['data_protocolo']" />
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="pr-ass">Assunto<span class="req">*</span></label>
+          <input id="pr-ass" name="assunto" class="input" [(ngModel)]="dados['assunto']" placeholder="Ex.: Aprovação do projeto arquitetônico" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="pr-etapa">Etapa</label>
+          <select id="pr-etapa" name="etapa" class="select" [(ngModel)]="dados['etapa']">
+            <option [ngValue]="null">— Nenhuma —</option>
+            @for (e of atual.etapas(); track e.id) { @if (e.situacao !== 'nao_se_aplica') { <option [ngValue]="e.id">{{ e.codigo }} · {{ e.nome }}</option> } }
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="pr-prev">Previsão de resposta</label>
+          <input id="pr-prev" name="prev" type="date" class="input" [(ngModel)]="dados['previsao_resposta']" />
+          <span class="field__hint">Prazos de órgãos variam por município e caso.</span>
+        </div>
+      }
+      @case ('exigencia') {
+        <div class="field span-2">
+          <label class="field__label" for="ex-desc">O que o órgão pediu<span class="req">*</span></label>
+          <textarea id="ex-desc" name="descricao" class="textarea" [(ngModel)]="dados['descricao']"></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="ex-rec">Recebida em<span class="req">*</span></label>
+          <input id="ex-rec" name="rec" type="date" class="input" [(ngModel)]="dados['recebida_em']" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="ex-prazo">Prazo para responder</label>
+          <input id="ex-prazo" name="prazo" type="date" class="input" [(ngModel)]="dados['prazo_resposta']" />
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="ex-resp">Quem vai responder</label>
+          <select id="ex-resp" name="resp" class="select" [(ngModel)]="dados['responsavel']">
+            <option value="">— Sem responsável —</option>
+            <optgroup label="Equipe">@for (u of apoio.equipe(); track u.id) { <option [value]="'usuario:' + u.id">{{ u.nome }}</option> }</optgroup>
+            <optgroup label="Participantes">@for (p of apoio.pessoas(); track p.id) { <option [value]="'pessoa:' + p.id">{{ p.nome }} · {{ p.atuacao_label }}</option> }</optgroup>
+          </select>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="ex-prox">Próxima providência</label>
+          <input id="ex-prox" name="prox" class="input" [(ngModel)]="dados['proxima_providencia']" placeholder="Padrão: Preparar e enviar a resposta à exigência" />
+        </div>
+      }
+      @case ('resposta') {
+        <div class="field span-2">
+          <label class="field__label" for="re-desc">O que foi respondido<span class="req">*</span></label>
+          <textarea id="re-desc" name="descricao" class="textarea" [(ngModel)]="dados['descricao']"></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="re-data">Enviada em<span class="req">*</span></label>
+          <input id="re-data" name="data" type="date" class="input" [(ngModel)]="dados['enviada_em']" />
+        </div>
+        <div class="field">
+          <label class="field__label" for="re-arq">Comprovante</label>
+          <input id="re-arq" name="arq" type="file" class="input" (change)="escolherArquivo($event)" />
+        </div>
+      }
+      @case ('manifestacao') {
+        <fieldset class="span-2 escolha">
+          <legend class="field__label">O órgão considerou a exigência…</legend>
+          <label class="check"><input type="radio" name="atendida" [value]="true" [(ngModel)]="dados['atendida']" /> Atendida</label>
+          <label class="check"><input type="radio" name="atendida" [value]="false" [(ngModel)]="dados['atendida']" /> Não atendida</label>
+        </fieldset>
+        <div class="field span-2">
+          <label class="field__label" for="ma-txt">Manifestação<span class="req">*</span></label>
+          <textarea id="ma-txt" name="txt" class="textarea" [(ngModel)]="dados['manifestacao']"></textarea>
+        </div>
+        <div class="field">
+          <label class="field__label" for="ma-data">Data<span class="req">*</span></label>
+          <input id="ma-data" name="data" type="date" class="input" [(ngModel)]="dados['data']" />
+        </div>
+        @if (!dados['atendida']) {
+          <div class="field span-2">
+            <label class="field__label" for="ma-prox">Próxima providência</label>
+            <input id="ma-prox" name="prox" class="input" [(ngModel)]="dados['proxima_providencia']" />
+          </div>
+        }
+      }
+      @case ('decisao') {
+        <div class="field">
+          <label class="field__label" for="de-tipo">Tipo<span class="req">*</span></label>
+          <select id="de-tipo" name="tipo" class="select" [(ngModel)]="dados['tipo']">
+            @for (t of tiposDecisao; track t.valor) { <option [value]="t.valor">{{ t.nome }}</option> }
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="de-data">Data<span class="req">*</span></label>
+          <input id="de-data" name="data" type="date" class="input" [(ngModel)]="dados['data']" />
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="de-orgao">Órgão<span class="req">*</span></label>
+          <select id="de-orgao" name="orgao" class="select" [(ngModel)]="dados['orgao']">
+            @for (o of apoio.orgaos(); track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+          </select>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="de-desc">Descrição<span class="req">*</span></label>
+          <textarea id="de-desc" name="desc" class="textarea" [(ngModel)]="dados['descricao']" placeholder="Ex.: Projeto aprovado — Alvará nº 1234/2026"></textarea>
+        </div>
+        <div class="field span-2">
+          <label class="field__label" for="de-arq">Arquivo de evidência<span class="req">*</span></label>
+          <input id="de-arq" name="arq" type="file" class="input" (change)="escolherArquivo($event)" />
+          <span class="field__hint">Arquivo imutável com hash SHA-256.</span>
+        </div>
+      }
+    }
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="form.set(null)">Cancelar</button>
+    <button type="submit" form="form-proto" class="btn btn--primary" [disabled]="enviando()">
+      @if (enviando()) { <span class="spinner"></span> } Registrar
+    </button>
+  </ng-container>
+</p-modal>
+
+<p-pendencia-detalhe [id]="pendenciaAberta()" [podeRegistrar]="atual.emp()?.pode_registrar ?? false" (fechar)="pendenciaAberta.set(null)" (alterada)="carregar(); atual.alterado()" />

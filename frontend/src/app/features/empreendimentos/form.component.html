@@ -1,0 +1,174 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <a [routerLink]="editando() ? ['/empreendimentos', id()] : ['/empreendimentos']" class="voltar"><p-icon name="chevron-esquerda" [size]="16" /> Voltar</a>
+      <h1>{{ editando() ? 'Editar empreendimento' : 'Novo empreendimento' }}</h1>
+      <p class="page-header__desc">
+        @if (editando()) { O modelo de jornada não muda depois de aplicado. Alterar características não recria etapas: revise a jornada. }
+        @else { Ao salvar, a jornada é criada a partir do modelo vigente. Etapas cuja condição não se aplica nascem como “não se aplica”, com justificativa. }
+      </p>
+    </div>
+  </header>
+
+  @if (erro()) {
+    <div class="callout callout--risk mb-4" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div>
+  }
+
+  <form class="layout" (ngSubmit)="salvar()" novalidate>
+    <div class="stack-lg">
+      <section class="card">
+        <header class="card__header"><div><h2><span class="passo">1</span> Identificação</h2></div></header>
+        <div class="card__body form-grid">
+          <div class="field span-2">
+            <label class="field__label" for="nome">Nome do empreendimento<span class="req">*</span></label>
+            <input id="nome" name="nome" class="input" [class.is-invalid]="campos()['nome']" [ngModel]="f().nome" (ngModelChange)="atualizar('nome', $event)" placeholder="Ex.: Residencial Parque das Carnaúbas" />
+            @if (campos()['nome']) { <span class="field__error">{{ campos()['nome'] }}</span> }
+          </div>
+          <div class="field">
+            <label class="field__label" for="empresa">Empresa principal (titular)<span class="req">*</span></label>
+            <select id="empresa" name="empresa" class="select" [class.is-invalid]="campos()['empresa']" [ngModel]="f().empresa" (ngModelChange)="atualizar('empresa', $event)">
+              <option [ngValue]="null" disabled>Selecione…</option>
+              @for (e of apoio.empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nome_fantasia || e.razao_social }} · {{ e.tipo_label }}</option> }
+            </select>
+            <span class="field__hint">Não encontrou? <a routerLink="/empresas" [queryParams]="{ nova: 1 }">Cadastre a empresa</a>.</span>
+          </div>
+          <div class="field">
+            <label class="field__label" for="modalidade">Modalidade<span class="req">*</span></label>
+            <select id="modalidade" name="modalidade" class="select" [class.is-invalid]="campos()['modalidade']" [ngModel]="f().modalidade" (ngModelChange)="atualizar('modalidade', $event)">
+              <option [ngValue]="null" disabled>Selecione…</option>
+              @for (m of apoio.modalidades(); track m.id) { <option [ngValue]="m.id">{{ m.nome }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="modelo">Modelo de jornada<span class="req">*</span></label>
+            <select id="modelo" name="modelo" class="select" [ngModel]="f().modelo_jornada" (ngModelChange)="atualizar('modelo_jornada', $event)" [disabled]="editando()">
+              @for (m of editando() ? apoio.modelos() : modelosAtivos(); track m.id) { <option [ngValue]="m.id">{{ m.nome }} · v{{ m.versao }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="resp">Responsável interno</label>
+            <select id="resp" name="resp" class="select" [ngModel]="f().responsavel_interno" (ngModelChange)="atualizar('responsavel_interno', $event)">
+              <option [ngValue]="null">— Definir depois —</option>
+              @for (u of apoio.equipe(); track u.id) { <option [ngValue]="u.id">{{ u.nome }}</option> }
+            </select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="municipio">Município<span class="req">*</span></label>
+            <input id="municipio" name="municipio" class="input" [ngModel]="f().municipio" (ngModelChange)="atualizar('municipio', $event)" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="uf">UF</label>
+            <input id="uf" name="uf" class="input" maxlength="2" [ngModel]="f().uf" (ngModelChange)="atualizar('uf', $event.toUpperCase())" />
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="endereco">Endereço</label>
+            <input id="endereco" name="endereco" class="input" [ngModel]="f().endereco" (ngModelChange)="atualizar('endereco', $event)" />
+          </div>
+          @if (editando()) {
+            <div class="field">
+              <label class="field__label" for="situacao">Situação</label>
+              <select id="situacao" name="situacao" class="select" [ngModel]="f().situacao" (ngModelChange)="atualizar('situacao', $event)">
+                <option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option>
+              </select>
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="card">
+        <header class="card__header">
+          <div>
+            <h2><span class="passo">2</span> Características</h2>
+            <p class="card__subtitle">Definem quais etapas da jornada se aplicam a este empreendimento.</p>
+          </div>
+        </header>
+        <div class="card__body">
+          @if (mudouCaracteristica()) {
+            <div class="callout callout--warn mb-4"><p-icon name="alerta" [size]="16" />
+              <span>As etapas já criadas não são recalculadas. Depois de salvar, revise na aba Jornada as etapas que passaram a se aplicar ou deixaram de se aplicar.</span>
+            </div>
+          }
+          <div class="opcoes">
+            @for (c of caracteristicas; track c.campo) {
+              <label class="opcao" [class.opcao--on]="valor(c.campo)">
+                <input type="checkbox" [checked]="valor(c.campo)" (change)="alternar(c.campo)" />
+                <span class="opcao__check" aria-hidden="true"><p-icon name="check" [size]="14" [stroke]="3" /></span>
+                <span><strong>{{ c.nome }}</strong><small>{{ c.desc }}</small></span>
+              </label>
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="card overflow-hidden">
+        <header class="card__header">
+          <div>
+            <h2><span class="passo">3</span> Localização</h2>
+            <p class="card__subtitle">Clique no mapa para marcar o terreno. Alimenta o mapa da carteira (georreferenciamento).</p>
+          </div>
+          @if (posicao()) { <span class="badge badge--ok">Localizado</span> } @else { <span class="badge">Não informado</span> }
+        </header>
+        <p-mapa class="h-72" [selecionavel]="true" [posicao]="posicao()" (mover)="moverMapa($event)" />
+        <div class="card__body form-grid">
+          <div class="field">
+            <label class="field__label" for="lat">Latitude</label>
+            <input id="lat" name="lat" class="input font-mono" inputmode="decimal" [ngModel]="f().latitude" (ngModelChange)="coordenada('latitude', $event)" placeholder="-5.089200" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="lng">Longitude</label>
+            <input id="lng" name="lng" class="input font-mono" inputmode="decimal" [ngModel]="f().longitude" (ngModelChange)="coordenada('longitude', $event)" placeholder="-42.801600" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <header class="card__header">
+          <div>
+            <h2><span class="passo">4</span> Estimativas internas</h2>
+            <p class="card__subtitle">Sempre identificadas como estimativas da consultoria — nunca como avaliação oficial.</p>
+          </div>
+        </header>
+        <div class="card__body form-grid">
+          <div class="field">
+            <label class="field__label" for="vgv">VGV estimado (R$)</label>
+            <input id="vgv" name="vgv" class="input" inputmode="decimal" [ngModel]="f().vgv_estimado" (ngModelChange)="atualizar('vgv_estimado', $event)" placeholder="0,00" />
+            <span class="field__hint">Estimativa interna</span>
+          </div>
+          <div class="field">
+            <label class="field__label" for="unid">Unidades previstas</label>
+            <input id="unid" name="unid" type="number" min="0" class="input" [ngModel]="f().unidades_previstas" (ngModelChange)="atualizar('unidades_previstas', $event)" />
+          </div>
+          <div class="field span-2">
+            <label class="field__label" for="desc">Descrição</label>
+            <textarea id="desc" name="desc" class="textarea" [ngModel]="f().descricao" (ngModelChange)="atualizar('descricao', $event)"></textarea>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="resumo">
+      <div class="card">
+        <div class="card__body stack">
+          <p class="page-header__eyebrow" style="margin: 0">Prévia da jornada</p>
+          <div class="previa">
+            <span class="previa__num">{{ previa().aplicaveis }}</span>
+            <span class="muted">de {{ previa().total }} etapas se aplicam</span>
+          </div>
+          @if (previa().nsa.length) {
+            <details>
+              <summary class="small strong">{{ previa().nsa.length }} nascem como “não se aplica”</summary>
+              <ul class="nsa">
+                @for (e of previa().nsa; track e.id) { <li><span class="tag">{{ e.codigo }}</span> {{ e.nome }}</li> }
+              </ul>
+            </details>
+          }
+          <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="enviando()">
+            @if (enviando()) { <span class="spinner"></span> }
+            {{ editando() ? 'Salvar alterações' : 'Criar empreendimento' }}
+          </button>
+          <a class="btn btn--ghost btn--block" [routerLink]="editando() ? ['/empreendimentos', id()] : ['/empreendimentos']">Cancelar</a>
+        </div>
+      </div>
+    </aside>
+  </form>
+</div>

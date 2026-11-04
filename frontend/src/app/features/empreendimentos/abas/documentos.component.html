@@ -1,0 +1,734 @@
+<!-- KPIs rápidos de documentos -->
+<div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+  <button type="button" class="kpi-doc" [class.kpi-doc--ativo]="visao() === 'documentos' && filtroSituacao() === 'todos'"
+          (click)="escolherKpi('todos')">
+    <span class="kpi-doc__label"><p-icon name="arquivo" [size]="14" /> Vinculados</span>
+    <strong class="kpi-doc__val">{{ contagem().total }}</strong>
+    <span class="kpi-doc__sub">documentos no dossiê</span>
+  </button>
+
+  <button type="button" class="kpi-doc kpi-doc--ok" [class.kpi-doc--ativo]="visao() === 'documentos' && filtroSituacao() === 'validos'"
+          (click)="escolherKpi('validos')">
+    <span class="kpi-doc__label"><p-icon name="check-circulo" [size]="14" /> Conferidos / Aprov.</span>
+    <strong class="kpi-doc__val">{{ contagem().validos }}</strong>
+    <span class="kpi-doc__sub">válidos para as etapas</span>
+  </button>
+
+  <button type="button" class="kpi-doc" [class.kpi-doc--warn]="contagem().recebidos > 0"
+          [class.kpi-doc--ativo]="visao() === 'documentos' && filtroSituacao() === 'recebidos'"
+          (click)="escolherKpi('recebidos')">
+    <span class="kpi-doc__label"><p-icon name="relogio" [size]="14" /> Para conferir</span>
+    <strong class="kpi-doc__val">{{ contagem().recebidos }}</strong>
+    <span class="kpi-doc__sub">status “recebido”</span>
+  </button>
+
+  <button type="button" class="kpi-doc" [class.kpi-doc--risk]="contagem().atencao + contagem().vencimento > 0"
+          [class.kpi-doc--ativo]="visao() === 'documentos' && (filtroSituacao() === 'atencao' || filtroSituacao() === 'vencimento')"
+          (click)="escolherKpi(contagem().atencao ? 'atencao' : 'vencimento')">
+    <span class="kpi-doc__label"><p-icon name="alerta-circulo" [size]="14" /> Exigência / Validade</span>
+    <strong class="kpi-doc__val">{{ contagem().atencao + contagem().vencimento }}</strong>
+    <span class="kpi-doc__sub">{{ contagem().atencao }} devolv./exig. · {{ contagem().vencimento }} venc.</span>
+  </button>
+
+  <button type="button" class="kpi-doc col-span-2 sm:col-span-1" [class.kpi-doc--warn]="totalPendentesChecklist() > 0"
+          [class.kpi-doc--ok]="totalPendentesChecklist() === 0 && totalRequisitosChecklist() > 0"
+          [class.kpi-doc--ativo]="visao() === 'checklist'"
+          (click)="visao.set('checklist')">
+    <span class="kpi-doc__label"><p-icon name="arquivo-check" [size]="14" /> Checklist das etapas</span>
+    <strong class="kpi-doc__val">{{ totalAtendidosChecklist() }}/{{ totalRequisitosChecklist() }}</strong>
+    <span class="kpi-doc__sub">
+      @if (totalPendentesChecklist()) { {{ totalPendentesChecklist() }} requisito(s) pendente(s) }
+      @else { Todos os requisitos em dia }
+    </span>
+  </button>
+</div>
+
+<!-- Barra principal: alternador de visão e ações -->
+<div class="between mb-4 barra flex-wrap gap-3">
+  <div class="segmented" role="group" aria-label="Visão">
+    <button type="button" [class.active]="visao() === 'documentos'" (click)="visao.set('documentos')">
+      <p-icon name="arquivo" [size]="14" /> Documentos enviados ({{ docs().length }})
+    </button>
+    <button type="button" [class.active]="visao() === 'checklist'" (click)="visao.set('checklist')">
+      <p-icon name="arquivo-check" [size]="14" /> Checklist por etapa
+      @if (totalPendentesChecklist()) { <span class="badge badge--warn badge--plain ml-1">{{ totalPendentesChecklist() }}</span> }
+    </button>
+    <button type="button" [class.active]="visao() === 'habilitacao'" (click)="visao.set('habilitacao')">
+      <p-icon name="escudo-check" [size]="14" /> Habilitação CAIXA (Item 9)
+      @if (edital(); as ed) {
+        <span class="badge badge--plain ml-1" [class.badge--ok]="ed.resumo.ok === ed.itens.length" [class.badge--warn]="ed.resumo.ok < ed.itens.length">
+          {{ ed.resumo.ok }}/{{ ed.itens.length }}
+        </span>
+      }
+    </button>
+  </div>
+  <div class="row-wrap">
+    <a class="btn btn--sm" [href]="urlPacoteDossie({ escopo: visao() === 'habilitacao' ? 'habilitacao' : 'completo' })"
+       title="Baixar pacote ZIP com todos os arquivos e Manifesto Auditável SHA-256">
+      <p-icon name="baixar" [size]="15" /> Baixar Dossiê (.zip)
+    </a>
+    @if (podeRegistrar()) {
+      @if (auth.interno()) {
+        <button type="button" class="btn btn--sm" (click)="abrirVincular()">
+          <p-icon name="link" [size]="15" /> Vincular existente
+        </button>
+      }
+      <button type="button" class="btn btn--primary btn--sm" (click)="abrirNovo()">
+        <p-icon name="enviar" [size]="15" /> Novo documento
+      </button>
+    }
+  </div>
+</div>
+
+@if (visao() === 'documentos') {
+  <!-- Painel BIM / IFC & Ambiente Comum de Dados (CDE ISO 19650 — Critérios 2 e 6 do Edital CAIXA) -->
+  @if (bim(); as b) {
+    <section class="card mb-4">
+      <div class="card__body py-3.5">
+        <div class="between flex-wrap gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="badge badge--violet"><p-icon name="cubo" [size]="13" /> CDE / BIM (ISO 19650)</span>
+            @if (b.total_modelos) {
+              <span class="small font-semibold">{{ b.total_modelos }} modelo(s) IFC vinculado(s)</span>
+              @if (b.divergencia_unidades; as div) {
+                <span class="badge badge--warn">
+                  <p-icon name="alerta" [size]="12" /> Divergência rule-checking: {{ div.unidades_ifc }} unid. no IFC × {{ div.unidades_cadastro }} no cadastro
+                </span>
+              } @else if (b.unidades_cadastro) {
+                <span class="badge badge--ok">
+                  <p-icon name="check-circulo" [size]="12" /> Rule-checking compatível ({{ b.unidades_cadastro }} unidades)
+                </span>
+              }
+            } @else {
+              <span class="small muted">
+                @if (b.usa_bim) { Empreendimento marcado com BIM, aguardando arquivo .ifc }
+                @else { A plataforma opera com PDF e também inspeciona modelos BIM (.ifc) automaticamente }
+              </span>
+            }
+          </div>
+          @if (podeRegistrar()) {
+            <button type="button" class="btn btn--sm" [disabled]="gerandoBim()" (click)="gerarModeloBim()">
+              @if (gerandoBim()) { <span class="spinner"></span> } @else { <p-icon name="cubo" [size]="14" /> }
+              {{ b.total_modelos ? 'Atualizar modelo IFC4 paramétrico' : 'Gerar modelo IFC4 do empreendimento' }}
+            </button>
+          }
+        </div>
+
+        @if (b.modelos.length) {
+          <div class="mt-3 grid gap-3 sm:grid-cols-2">
+            @for (m of b.modelos; track m.versao_id) {
+              <div class="rounded-lg border border-ink-200 bg-surface-2 p-3 text-xs">
+                <div class="between gap-2">
+                  <strong class="text-ink-900">{{ m.titulo }} · v{{ m.versao_numero }}</strong>
+                  <span class="badge badge--plain" [class.badge--ok]="m.cde.codigo === 'PUBLISHED'" [class.badge--brand]="m.cde.codigo === 'SHARED'" [class.badge--warn]="m.cde.codigo === 'WIP'">
+                    CDE: {{ m.cde.codigo }}
+                  </span>
+                </div>
+                <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-ink-600">
+                  <span>Esquema: <strong>{{ m.esquema }}</strong></span>
+                  <span>Pavimentos (IfcBuildingStorey): <strong>{{ m.pavimentos }}</strong></span>
+                  <span>Unidades (IfcSpace): <strong>{{ m.unidades_ifc }}</strong></span>
+                  <span>Elementos: <strong>{{ m.total_elementos }}</strong> ({{ m.elementos.paredes }} paredes, {{ m.elementos.lajes }} lajes)</span>
+                  @if (m.area_construida_m2) { <span>Área: <strong>{{ m.area_construida_m2.toLocaleString('pt-BR') }} m²</strong></span> }
+                </div>
+                <div class="mt-1.5 flex items-center justify-between text-[11px] text-ink-500">
+                  <span>Ferramenta: {{ m.ferramenta }} · SHA-256: <code class="hash">{{ m.sha256.slice(0, 12) }}…</code></span>
+                  <a class="font-medium text-brand-700 hover:underline" [href]="download(m.versao_id)">Baixar .ifc</a>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
+  <section class="card card--flush">
+    <div class="card__header flex-wrap gap-3">
+      <div class="input-search grow" style="max-width: 340px">
+        <p-icon name="busca" [size]="16" />
+        <input type="search" class="input" placeholder="Buscar por tipo, título ou titular…" aria-label="Filtrar documentos"
+               [ngModel]="busca()" (ngModelChange)="busca.set($event)" />
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="segmented" role="group" aria-label="Filtro de situação">
+          <button type="button" [class.active]="filtroSituacao() === 'todos'" (click)="filtroSituacao.set('todos')">Todos</button>
+          <button type="button" [class.active]="filtroSituacao() === 'recebidos'" (click)="filtroSituacao.set('recebidos')">
+            Para conferir @if (contagem().recebidos) { <span class="muted">({{ contagem().recebidos }})</span> }
+          </button>
+          <button type="button" [class.active]="filtroSituacao() === 'validos'" (click)="filtroSituacao.set('validos')">Válidos</button>
+          <button type="button" [class.active]="filtroSituacao() === 'atencao'" (click)="filtroSituacao.set('atencao')">Devolv. / Exig.</button>
+          <button type="button" [class.active]="filtroSituacao() === 'vencimento'" (click)="filtroSituacao.set('vencimento')">Validades</button>
+        </div>
+
+        <select class="select" style="width: auto; min-width: 150px" aria-label="Filtrar por titular"
+                [ngModel]="filtroTitular()" (ngModelChange)="filtroTitular.set($event)">
+          <option value="todos">Todos os titulares</option>
+          <option value="empreendimento">Empreendimento</option>
+          <option value="empresa">Empresa</option>
+          <option value="pessoa">Pessoa / Sócio</option>
+        </select>
+
+        @if (filtrando()) {
+          <button type="button" class="btn btn--ghost btn--sm" (click)="limparFiltros()">Limpar</button>
+        }
+      </div>
+    </div>
+
+    @if (carregando()) {
+      <div class="card__body"><div class="skeleton" style="height: 180px"></div></div>
+    } @else if (filtrados().length) {
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th class="hide-mobile">Titular</th>
+              <th>Situação</th>
+              <th class="hide-mobile">Versão</th>
+              <th>Validade</th>
+              <th class="num">Ações</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of filtrados(); track d.id) {
+              <tr class="is-link" tabindex="0" (click)="abrirDoc(d)" (keydown.enter)="abrirDoc(d)">
+                <td>
+                  <div class="row">
+                    <span class="doc-icone"><p-icon name="arquivo" [size]="16" /></span>
+                    <div class="grow">
+                      <div class="cell-title">{{ d.tipo_nome }}</div>
+                      <div class="cell-sub flex flex-wrap items-center gap-1.5">
+                        @if (d.titulo && d.titulo !== d.tipo_nome) { <span>{{ d.titulo }}</span> }
+                        @for (v of d.vinculos; track v.id) {
+                          @if (v.etapa_codigo && v.empreendimento === atual.id()) { <span class="tag">{{ v.etapa_codigo }}</span> }
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </td>
+                <td class="hide-mobile">
+                  <span class="small font-medium">{{ d.titular_nome }}</span>
+                  @if (d.titular !== 'empreendimento') {
+                    <div class="cell-sub">Cadastro único · {{ d.titular === 'empresa' ? 'empresa' : 'pessoa' }}</div>
+                  }
+                </td>
+                <td>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <p-status tipo="documento" [valor]="d.versao_atual?.situacao_atual" />
+                    @if (d.versao_atual?.estado_cde; as cde) {
+                      <span class="badge badge--plain xsmall" [title]="cde.nome + ' (' + cde.norma + ')'">{{ cde.codigo }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="hide-mobile">
+                  <span class="small font-medium">v{{ d.versao_atual?.numero }}</span>
+                  @if (d.total_versoes > 1) { <span class="xsmall muted"> ({{ d.total_versoes }})</span> }
+                  <span class="cell-sub block">{{ d.versao_atual?.enviado_em | dataBr }}</span>
+                  @if (d.versao_atual?.formato === 'bim') { <span class="badge badge--violet badge--plain mt-0.5"><p-icon name="cubo" [size]="11" /> IFC</span> }
+                  @if (d.versao_atual?.formato === 'cad') { <span class="badge badge--plain mt-0.5">DWG</span> }
+                </td>
+                <td>
+                  @if (d.versao_atual?.validade) {
+                    <span class="small strong" [class]="'validade--' + validadeTom(d.versao_atual?.validade)">{{ d.versao_atual?.validade | dataBr }}</span>
+                    @if (validadeTom(d.versao_atual?.validade)) {
+                      <div class="cell-sub" [class]="'validade--' + validadeTom(d.versao_atual?.validade)">{{ d.versao_atual?.validade | prazo }}</div>
+                    }
+                  } @else { <span class="muted">—</span> }
+                </td>
+                <td class="num" (click)="$event.stopPropagation()">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    @if (podeRegistrar() && d.versao_atual?.situacao_atual === 'recebido') {
+                      <button type="button" class="btn btn--sm" title="Marcar versão como conferida pela consultoria"
+                              [disabled]="enviando()" (click)="conferirRapido(d, $event)">
+                        <p-icon name="check" [size]="14" /> <span class="hide-mobile">Conferir</span>
+                      </button>
+                    }
+                    @if (d.versao_atual; as v) {
+                      <a class="btn btn--ghost btn--sm btn--icon" [href]="download(v.id)" title="Baixar arquivo" aria-label="Baixar arquivo">
+                        <p-icon name="baixar" [size]="15" />
+                      </a>
+                    }
+                    <button type="button" class="btn btn--ghost btn--sm btn--icon" title="Detalhes e histórico" aria-label="Abrir detalhes" (click)="abrirDoc(d)">
+                      <p-icon name="chevron-direita" [size]="16" />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p-empty icone="arquivo" [titulo]="filtrando() ? 'Nenhum documento para este filtro' : 'Nenhum documento vinculado'"
+               [texto]="filtrando() ? 'Limpe os filtros ou ajuste a busca.' : 'Envie um documento novo ou vincule um já cadastrado da empresa ou dos sócios.'">
+        @if (filtrando()) {
+          <button type="button" class="btn" (click)="limparFiltros()">Limpar filtros</button>
+        } @else if (podeRegistrar()) {
+          <button type="button" class="btn btn--primary" (click)="abrirNovo()">Enviar documento</button>
+        }
+      </p-empty>
+    }
+  </section>
+} @else if (visao() === 'checklist') {
+  <!-- Visão Checklist inteligente conectado aos documentos já enviados -->
+  <div class="stack">
+    <div class="between flex-wrap gap-2 rounded-xl border border-ink-200 bg-surface px-4 py-3">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="segmented" role="group" aria-label="Filtro de etapas no checklist">
+          <button type="button" [class.active]="!mostrarConcluidasChecklist()" (click)="mostrarConcluidasChecklist.set(false)">
+            Com pendências ({{ todasEtapasChecklist().length - (todasEtapasChecklist().length - checklist().length) }})
+          </button>
+          <button type="button" [class.active]="mostrarConcluidasChecklist()" (click)="mostrarConcluidasChecklist.set(true)">
+            Todas as etapas ({{ todasEtapasChecklist().length }})
+          </button>
+        </div>
+        <span class="xsmall muted hide-mobile">
+          Requisitos contam como atendidos quando o documento está <strong>conferido</strong>, <strong>protocolado</strong> ou <strong>aprovado</strong>.
+        </span>
+      </div>
+      @if (checklist().length > 1) {
+        <button type="button" class="btn btn--ghost btn--sm" (click)="recolherTodasChecklist()">
+          {{ recolhidasChecklist().size >= checklist().length ? 'Expandir todas' : 'Recolher todas' }}
+        </button>
+      }
+    </div>
+
+    @for (c of checklist(); track c.etapa.id) {
+      <section class="card overflow-hidden">
+        <div class="check-etapa-head">
+          <button type="button" class="flex min-w-0 flex-1 items-center gap-2.5 text-left" (click)="alternarEtapaChecklist(c.etapa.id)"
+                  [attr.aria-expanded]="!recolhidasChecklist().has(c.etapa.id)">
+            <p-icon [name]="recolhidasChecklist().has(c.etapa.id) ? 'chevron-direita' : 'chevron-baixo'" [size]="17" class="muted" />
+            <span class="tag">{{ c.etapa.codigo }}</span>
+            <span class="grow truncate font-semibold text-ink-900">{{ c.etapa.nome }}</span>
+          </button>
+          <p-status tipo="etapa" [valor]="c.etapa.situacao" class="hide-mobile" />
+          <div class="hidden w-24 sm:block">
+            <p-progress [valor]="c.percentual" [rotulo]="'Progresso documental da etapa ' + c.etapa.codigo" />
+          </div>
+          <span class="badge" [class.badge--ok]="!c.pendentes.length" [class.badge--warn]="c.pendentes.length">
+            {{ c.atendidos }}/{{ c.total }}
+          </span>
+          <a class="btn btn--ghost btn--sm" [href]="urlPacoteDossie({ etapa: c.etapa.id })"
+             title="Baixar pacote ZIP dos documentos desta etapa com Manifesto SHA-256">
+            <p-icon name="baixar" [size]="14" /> <span class="hide-mobile">ZIP</span>
+          </a>
+        </div>
+
+        @if (!recolhidasChecklist().has(c.etapa.id)) {
+          <ul class="list border-t border-ink-100">
+            @for (r of c.etapa.requisitos; track r.id) {
+              @let docVinc = docPorTipo().get(r.tipo_documento);
+              <li class="linha items-center">
+                <p-icon [name]="r.atendido ? 'check-circulo' : docVinc ? 'relogio' : 'alerta-circulo'" [size]="18"
+                        [class]="r.nao_se_aplica ? 'muted' : r.atendido ? 'text-ok' : docVinc ? 'text-brand' : 'text-warn'" />
+                <div class="linha__main">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-medium" [class.muted]="r.nao_se_aplica" [class.line-through]="r.nao_se_aplica">
+                      {{ r.tipo_documento_nome }}
+                    </span>
+                    @if (r.nao_se_aplica) {
+                      <span class="badge">Não se aplica</span>
+                    } @else if (docVinc) {
+                      <p-status tipo="documento" [valor]="docVinc.versao_atual?.situacao_atual" />
+                      <span class="xsmall muted">v{{ docVinc.versao_atual?.numero }} · {{ docVinc.titular_nome }}</span>
+                    } @else {
+                      <span class="badge badge--warn badge--plain">Não enviado</span>
+                    }
+                  </div>
+                  @if (r.nao_se_aplica && r.motivo) {
+                    <div class="linha__meta">Motivo: {{ r.motivo }}</div>
+                  } @else if (docVinc && !r.atendido) {
+                    <div class="linha__meta">
+                      @if (docVinc.versao_atual?.situacao_atual === 'recebido') {
+                        Documento já enviado — aguardando conferência para liberar o requisito.
+                      } @else {
+                        Documento precisa de nova versão ou regularização para atender esta etapa.
+                      }
+                    </div>
+                  }
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  @if (r.nao_se_aplica) {
+                    @if (auth.interno()) {
+                      <button type="button" class="btn btn--ghost btn--sm" (click)="marcarRequisito(r.id, false)">Reativar</button>
+                    }
+                  } @else if (docVinc) {
+                    @if (podeRegistrar() && docVinc.versao_atual?.situacao_atual === 'recebido') {
+                      <button type="button" class="btn btn--primary btn--sm" [disabled]="enviando()" (click)="conferirRapido(docVinc)">
+                        <p-icon name="check" [size]="14" /> Conferir
+                      </button>
+                    } @else if (podeRegistrar() && !r.atendido) {
+                      <button type="button" class="btn btn--sm" (click)="abrirDoc(docVinc, true)">
+                        <p-icon name="enviar" [size]="14" /> Nova versão
+                      </button>
+                    }
+                    <button type="button" class="btn btn--ghost btn--sm" (click)="abrirDoc(docVinc)">
+                      Ver doc
+                    </button>
+                  } @else {
+                    @if (podeRegistrar()) {
+                      <button type="button" class="btn btn--primary btn--sm" (click)="abrirNovo(r.tipo_documento, c.etapa.id)">
+                        <p-icon name="enviar" [size]="14" /> Enviar
+                      </button>
+                    }
+                    @if (auth.interno()) {
+                      <button type="button" class="btn btn--ghost btn--sm" (click)="requisitoNsa.set(r.id); motivoRequisito = ''">
+                        Não se aplica
+                      </button>
+                    }
+                  }
+                </div>
+              </li>
+
+              @if (requisitoNsa() === r.id) {
+                <li class="flex flex-wrap items-center gap-2 border-b border-ink-100 bg-surface-2 px-5 py-2.5">
+                  <input class="input flex-1" style="min-width: 200px; height: 34px" placeholder="Justificativa para “não se aplica” (obrigatório)"
+                         [(ngModel)]="motivoRequisito" aria-label="Justificativa" />
+                  <button type="button" class="btn btn--sm" (click)="requisitoNsa.set(null)">Cancelar</button>
+                  <button type="button" class="btn btn--primary btn--sm" [disabled]="!motivoRequisito.trim()" (click)="marcarRequisito(r.id, true)">
+                    Confirmar
+                  </button>
+                </li>
+              }
+            }
+          </ul>
+        }
+      </section>
+    } @empty {
+      <div class="card">
+        <p-empty titulo="Checklist em dia" texto="Todas as etapas aplicáveis têm os documentos esperados conferidos.">
+          @if (!mostrarConcluidasChecklist() && todasEtapasChecklist().length) {
+            <button type="button" class="btn" (click)="mostrarConcluidasChecklist.set(true)">Ver todas as etapas ({{ todasEtapasChecklist().length }})</button>
+          }
+        </p-empty>
+      </div>
+    }
+  </div>
+} @else {
+  <!-- Visão Dossiê de Habilitação CAIXA (Item 9 do Edital LC 0243/7081-2026) -->
+  @if (edital(); as ed) {
+    <div class="stack">
+      <section class="card">
+        <div class="card__body flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="badge badge--brand"><p-icon name="escudo-check" [size]="13" /> Edital CAIXA LC 0243/7081-2026 · Item 9</span>
+              <span class="small muted">Proponente(s): {{ ed.empresas.map(e => e.nome).join(', ') }}</span>
+            </div>
+            <h3 class="mt-1.5 text-base font-semibold">Dossiê de Habilitação Jurídica, Fiscal, Econômico-Financeira e Integridade</h3>
+            <p class="xsmall muted mt-0.5">
+              Verificação automática contra o cadastro único da empresa proponente. Gere as declarações padronizadas (Item 9.5 e Anexo V) em 1 clique.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="badge badge--ok">{{ ed.resumo.ok }} OK</span>
+            @if (ed.resumo.faltantes) { <span class="badge badge--warn">{{ ed.resumo.faltantes }} faltante(s)</span> }
+            @if (ed.resumo.vencidos) { <span class="badge badge--risk">{{ ed.resumo.vencidos }} vencido(s)</span> }
+            @if (ed.resumo.pendentes) { <span class="badge">{{ ed.resumo.pendentes }} pendente(s)</span> }
+            <a class="btn btn--primary btn--sm" [href]="urlPacoteDossie({ escopo: 'habilitacao' })">
+              <p-icon name="baixar" [size]="14" /> Pacote Habilitação (.zip)
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card--flush">
+        <ul class="list">
+          @for (item of ed.itens; track item.requisito) {
+            <li class="linha items-center">
+              <p-icon [name]="item.situacao === 'ok' ? 'check-circulo' : item.situacao === 'vencido' ? 'alerta-circulo' : 'relogio'"
+                      [size]="18" [class]="item.situacao === 'ok' ? 'text-ok' : item.situacao === 'vencido' ? 'text-risk' : 'text-warn'" />
+              <div class="linha__main">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="badge badge--plain xsmall">{{ item.grupo }}</span>
+                  <strong class="text-ink-900">{{ item.requisito }}</strong>
+                  @switch (item.situacao) {
+                    @case ('ok') { <span class="badge badge--ok">Atendido</span> }
+                    @case ('vencido') { <span class="badge badge--risk">Vencido</span> }
+                    @case ('pendente') { <span class="badge badge--warn">Pendente</span> }
+                    @default { <span class="badge badge--warn badge--plain">Não localizado</span> }
+                  }
+                </div>
+                <div class="linha__meta mt-1">
+                  <span>{{ item.base }}</span>
+                  <span>{{ item.detalhe }}</span>
+                  @if (item.sha256) { <span class="hash">SHA-256: {{ item.sha256.slice(0, 12) }}…</span> }
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                @if (item.modelo_declaracao; as mod) {
+                  <a class="btn btn--ghost btn--sm" [href]="urlDeclaracaoEdital(mod)" target="_blank" rel="noopener"
+                     title="Visualizar modelo preenchido para impressão">
+                    <p-icon name="externo" [size]="13" /> Modelo
+                  </a>
+                  @if (podeRegistrar() && item.situacao !== 'ok') {
+                    <button type="button" class="btn btn--primary btn--sm" [disabled]="gerandoDeclaracao() === mod"
+                            (click)="gerarDeclaracaoEdital(mod)">
+                      @if (gerandoDeclaracao() === mod) { <span class="spinner"></span> } @else { <p-icon name="carimbo" [size]="14" /> }
+                      Gerar e vincular PDF
+                    </button>
+                  }
+                } @else if (podeRegistrar() && item.situacao !== 'ok') {
+                  <button type="button" class="btn btn--sm" (click)="abrirNovoEmpresa(item.requisito)">
+                    <p-icon name="enviar" [size]="14" /> Enviar documento
+                  </button>
+                }
+                @if (item.versao_id) {
+                  <a class="btn btn--ghost btn--sm" [href]="download(item.versao_id)" title="Baixar arquivo">
+                    <p-icon name="baixar" [size]="14" /> Baixar
+                  </a>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    </div>
+  } @else {
+    <div class="skeleton" style="height: 240px"></div>
+  }
+}
+
+<!-- Detalhe do documento -->
+<p-modal [aberto]="!!docAberto()" variante="lateral" tamanho="lg" [titulo]="docAberto()?.tipo_nome ?? ''"
+         [subtitulo]="docAberto() ? 'Titular: ' + docAberto()!.titular_nome : ''" (fechar)="docAberto.set(null)">
+  @if (docAberto(); as d) {
+    <div class="stack-lg">
+      @if (d.versao_atual; as v) {
+        <div class="atual">
+          <div class="between flex-wrap gap-2">
+            <div class="row-wrap">
+              <span class="badge badge--brand badge--plain">Versão {{ v.numero }} · vigente</span>
+              <p-status tipo="documento" [valor]="v.situacao_atual" />
+            </div>
+            <div class="row">
+              @if (podeRegistrar() && v.situacao_atual === 'recebido') {
+                <button type="button" class="btn btn--primary btn--sm" [disabled]="enviando()" (click)="conferirRapido(d)">
+                  <p-icon name="check" [size]="14" /> Marcar conferido
+                </button>
+              }
+              <a class="btn btn--sm" [href]="download(v.id)"><p-icon name="baixar" [size]="15" /> Baixar</a>
+            </div>
+          </div>
+          <dl class="kv mt-4">
+            <dt>Arquivo</dt><dd>{{ v.nome_original }} · {{ v.tamanho | tamanho }}</dd>
+            <dt>Validade</dt><dd [class]="'validade--' + validadeTom(v.validade)">{{ v.validade ? (v.validade | dataBr) + ' · ' + (v.validade | prazo) : 'Não informada' }}</dd>
+            <dt>Enviado</dt><dd>{{ v.enviado_em | dataBr: true }} · {{ v.enviado_por_nome }}</dd>
+            <dt>SHA-256</dt><dd><span class="hash" style="word-break: break-all" [title]="v.sha256">{{ v.sha256.slice(0, 24) }}…</span></dd>
+          </dl>
+        </div>
+      }
+
+      @if (podeRegistrar()) {
+        <div class="row-wrap">
+          <button type="button" class="btn" [class.btn--primary]="registrandoSituacao()" (click)="iniciarSituacao()">
+            <p-icon name="carimbo" [size]="16" /> Registrar situação
+          </button>
+          <button type="button" class="btn" [class.btn--primary]="enviandoVersao()" (click)="enviandoVersao.set(true); registrandoSituacao.set(false)">
+            <p-icon name="enviar" [size]="16" /> Enviar nova versão
+          </button>
+        </div>
+      }
+
+      @if (erro()) { <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+
+      @if (registrandoSituacao()) {
+        <section class="acao">
+          <h3>Registrar situação da versão {{ d.versao_atual?.numero }}</h3>
+          <div class="field">
+            <label class="field__label" for="sit-s">Situação<span class="req">*</span></label>
+            <select id="sit-s" class="select" [(ngModel)]="sit.situacao">
+              <option value="">Selecione…</option>
+              @for (s of situacoesRegistro(); track s.valor) { <option [value]="s.valor">{{ s.nome }}</option> }
+            </select>
+          </div>
+          @if (['devolvido', 'em_exigencia', 'superado', 'protocolado'].includes(sit.situacao)) {
+            <div class="field">
+              <label class="field__label" for="sit-m">{{ sit.situacao === 'protocolado' ? 'Número do protocolo' : 'Motivo' }}@if (sit.situacao !== 'protocolado') {<span class="req">*</span>}</label>
+              <textarea id="sit-m" class="textarea" rows="2" [(ngModel)]="sit.motivo"></textarea>
+            </div>
+          }
+          @if (sit.situacao === 'protocolado' || sit.situacao === 'aprovado') {
+            <div class="field">
+              <label class="field__label" for="sit-o">Órgão@if (sit.situacao === 'aprovado') {<span class="req">*</span>}</label>
+              <select id="sit-o" class="select" [(ngModel)]="sit.orgao">
+                <option [ngValue]="null">Selecione…</option>
+                @for (o of apoio.orgaos(); track o.id) { <option [ngValue]="o.id">{{ o.nome }}</option> }
+              </select>
+            </div>
+          }
+          @if (sit.situacao === 'aprovado') {
+            <div class="form-grid">
+              <div class="field">
+                <label class="field__label" for="sit-d">Data do ato<span class="req">*</span></label>
+                <input id="sit-d" type="date" class="input" [(ngModel)]="sit.data_ato" />
+              </div>
+              <div class="field">
+                <label class="field__label" for="sit-e">Evidência (ato ou decisão)<span class="req">*</span></label>
+                <input id="sit-e" class="input" [(ngModel)]="sit.evidencia" placeholder="Ex.: Alvará nº 1234/2026" />
+              </div>
+            </div>
+            <p class="xsmall muted">Aprovação oficial exige órgão, data e evidência.</p>
+          }
+          <div class="row">
+            <button type="button" class="btn" (click)="registrandoSituacao.set(false)">Cancelar</button>
+            <button type="button" class="btn btn--primary" [disabled]="!sit.situacao || enviando()" (click)="registrarSituacao()">Registrar</button>
+          </div>
+        </section>
+      }
+
+      @if (enviandoVersao()) {
+        <section class="acao">
+          <h3>Enviar nova versão</h3>
+          <p class="small muted">A versão atual passa a “superada” e continua disponível no histórico.</p>
+          <div class="field">
+            <label class="field__label" for="nv-arq">Arquivo<span class="req">*</span></label>
+            <input id="nv-arq" type="file" class="input" (change)="escolherArquivoVersao($event)" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="nv-val">Validade desta versão</label>
+            <input id="nv-val" type="date" class="input" [(ngModel)]="novaVersao.validade" />
+          </div>
+          <div class="row">
+            <button type="button" class="btn" (click)="enviandoVersao.set(false)">Cancelar</button>
+            <button type="button" class="btn btn--primary" [disabled]="!novaVersao.arquivo || enviando()" (click)="enviarVersao()">
+              @if (enviando()) { <span class="spinner"></span> } Enviar versão
+            </button>
+          </div>
+        </section>
+      }
+
+      <section>
+        <h3 class="row mb-4"><p-icon name="historico" [size]="16" /> Histórico de versões ({{ d.versoes?.length ?? 1 }})</h3>
+        <ul class="timeline">
+          @for (v of d.versoes ?? []; track v.id) {
+            <li>
+              <span class="dot" [class.dot--antiga]="v.numero !== d.versao_atual?.numero"></span>
+              <div class="between">
+                <strong>Versão {{ v.numero }}</strong>
+                <a [href]="download(v.id)" class="small"><p-icon name="baixar" [size]="13" /> {{ v.nome_original }}</a>
+              </div>
+              <p class="when">Enviada em {{ v.enviado_em | dataBr: true }} por {{ v.enviado_por_nome }} · <span class="hash">{{ v.sha256.slice(0, 12) }}…</span></p>
+              <ul class="situacoes">
+                @for (s of v.situacoes; track s.id) {
+                  <li>
+                    <p-status tipo="documento" [valor]="s.situacao" />
+                    <span class="small">
+                      {{ s.registrado_em | dataBr: true }} · {{ s.registrado_por_nome || 'Sistema' }}
+                      @if (s.orgao_nome) { · {{ s.orgao_nome }} }
+                      @if (s.data_ato) { · ato em {{ s.data_ato | dataBr }} }
+                    </span>
+                    @if (s.motivo || s.evidencia) { <span class="xsmall muted">{{ s.motivo }} {{ s.evidencia }}</span> }
+                  </li>
+                }
+              </ul>
+            </li>
+          }
+        </ul>
+      </section>
+
+      @if (d.vinculos.length > 1) {
+        <section>
+          <h3 class="row mb-3"><p-icon name="link" [size]="16" /> Compartilhado em</h3>
+          <ul class="mini">@for (v of d.vinculos; track v.id) { <li>{{ v.empreendimento_nome }} @if (v.etapa_codigo) { <span class="tag">{{ v.etapa_codigo }}</span> }</li> }</ul>
+        </section>
+      }
+    </div>
+  }
+</p-modal>
+
+<!-- Novo documento -->
+<p-modal [aberto]="novoAberto()" titulo="Novo documento" subtitulo="Cada envio gera uma versão com hash SHA-256." tamanho="lg" (fechar)="novoAberto.set(false)">
+  <form id="form-doc" class="form-grid" (ngSubmit)="salvarNovo()">
+    @if (erro()) { <div class="callout callout--risk span-2" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    <div class="field">
+      <label class="field__label" for="nd-titular">Titular<span class="req">*</span></label>
+      <select id="nd-titular" name="titular" class="select" [(ngModel)]="novo.titular">
+        <option value="empreendimento">Este empreendimento</option>
+        @if (auth.interno()) {
+          <option value="empresa">Empresa (cadastro único)</option>
+          <option value="pessoa">Pessoa / sócio (cadastro único)</option>
+        }
+      </select>
+    </div>
+    @if (novo.titular === 'empresa') {
+      <div class="field">
+        <label class="field__label" for="nd-emp">Empresa<span class="req">*</span></label>
+        <select id="nd-emp" name="empresa" class="select" [(ngModel)]="novo.empresa">
+          @for (e of apoio.empresas(); track e.id) { <option [ngValue]="e.id">{{ e.nome_fantasia || e.razao_social }}</option> }
+        </select>
+      </div>
+    } @else if (novo.titular === 'pessoa') {
+      <div class="field">
+        <label class="field__label" for="nd-pes">Pessoa<span class="req">*</span></label>
+        <select id="nd-pes" name="pessoa" class="select" [(ngModel)]="novo.pessoa">
+          <option [ngValue]="null">Selecione…</option>
+          @for (p of apoio.pessoas(); track p.id) { <option [ngValue]="p.id">{{ p.nome }}</option> }
+        </select>
+      </div>
+    } @else { <div class="hide-mobile"></div> }
+    <div class="field span-2">
+      <label class="field__label" for="nd-tipo">Tipo de documento<span class="req">*</span></label>
+      <select id="nd-tipo" name="tipo" class="select" [(ngModel)]="novo.tipo">
+        <option [ngValue]="null">Selecione…</option>
+        @for (t of tiposDoTitular(); track t.id) { <option [ngValue]="t.id">{{ t.nome }} · {{ t.fase_label }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="nd-etapa">Etapa</label>
+      <select id="nd-etapa" name="etapa" class="select" [(ngModel)]="novo.etapa">
+        <option [ngValue]="null">— Nenhuma —</option>
+        @for (e of atual.etapas(); track e.id) { @if (e.situacao !== 'nao_se_aplica') { <option [ngValue]="e.id">{{ e.codigo }} · {{ e.nome }}</option> } }
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="nd-val">Validade</label>
+      <input id="nd-val" name="validade" type="date" class="input" [(ngModel)]="novo.validade" />
+      <span class="field__hint">Alerta automático 30 dias antes do vencimento.</span>
+    </div>
+    <div class="field span-2">
+      <label class="field__label" for="nd-tit">Título / identificação</label>
+      <input id="nd-tit" name="titulo" class="input" [(ngModel)]="novo.titulo" placeholder="Ex.: Certidão de inteiro teor — matrícula 98.112" />
+    </div>
+    <div class="field span-2">
+      <label class="field__label" for="nd-arq">Arquivo<span class="req">*</span></label>
+      <input id="nd-arq" name="arquivo" type="file" class="input" (change)="escolherArquivo($event)" />
+      <span class="field__hint">PDF, imagens, planilhas, DWG ou IFC (máx. 25 MB).</span>
+    </div>
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="novoAberto.set(false)">Cancelar</button>
+    <button type="submit" form="form-doc" class="btn btn--primary" [disabled]="!novo.tipo || !novo.arquivo || enviando()">
+      @if (enviando()) { <span class="spinner"></span> } Enviar documento
+    </button>
+  </ng-container>
+</p-modal>
+
+<!-- Vincular existente -->
+<p-modal [aberto]="vincularAberto()" titulo="Vincular documento existente"
+         subtitulo="Documentos da empresa e dos sócios têm cadastro único e podem ser reaproveitados sem duplicar arquivos." (fechar)="vincularAberto.set(false)">
+  <div class="stack">
+    @if (erro()) { <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    <div class="field">
+      <label class="field__label" for="vd-doc">Documento<span class="req">*</span></label>
+      <select id="vd-doc" class="select" [(ngModel)]="vinculo.documento">
+        <option [ngValue]="null">Selecione…</option>
+        @for (d of candidatos(); track d.id) { <option [ngValue]="d.id">{{ d.titular_nome }} — {{ d.tipo_nome }} (v{{ d.versao_atual?.numero }})</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="vd-etapa">Etapa</label>
+      <select id="vd-etapa" class="select" [(ngModel)]="vinculo.etapa">
+        <option [ngValue]="null">— Nenhuma —</option>
+        @for (e of atual.etapas(); track e.id) { <option [ngValue]="e.id">{{ e.codigo }} · {{ e.nome }}</option> }
+      </select>
+    </div>
+  </div>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="vincularAberto.set(false)">Cancelar</button>
+    <button type="button" class="btn btn--primary" [disabled]="!vinculo.documento || enviando()" (click)="salvarVinculo()">Vincular</button>
+  </ng-container>
+</p-modal>

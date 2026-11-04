@@ -1,0 +1,170 @@
+@if (atual.id(); as empId) {
+  <div class="mb-4"><p-conformidade [empreendimento]="empId" [versao]="versao()" /></div>
+}
+@if (atual.resumo(); as r) {
+  <div class="seis">
+    <!-- Próxima providência -->
+    <section class="card destaque q-proxima" aria-labelledby="q-prox">
+      <div class="card__body">
+        <div class="between">
+          <p class="eyebrow-destaque" id="q-prox"><p-icon name="seta-direita" [size]="14" /> Próxima providência prioritária</p>
+          @if (r.proxima_providencia; as p) {
+            <span class="badge badge--brass badge--plain">Ação imediata</span>
+          }
+        </div>
+        @if (r.proxima_providencia; as p) {
+          <button type="button" class="proxima" (click)="pendenciaAberta.set(p.id)">
+            <span class="proxima__texto">{{ p.proxima_providencia }}</span>
+            <span class="proxima__meta">
+              <span class="meta-item"><p-icon name="pessoa" [size]="14" />{{ p.responsavel || 'Sem responsável' }}</span>
+              <span class="meta-item" [class]="'meta-item prazo--' + tom(p.prazo)"><p-icon name="relogio" [size]="14" />{{ p.prazo | prazo }}</span>
+              <span class="meta-item"><p-icon name="tarefas" [size]="14" />{{ p.titulo }}</span>
+            </span>
+          </button>
+        } @else {
+          <p class="mt-3 muted">Nenhuma pendência em aberto. Veja ao lado as etapas prontas para avançar.</p>
+        }
+      </div>
+    </section>
+
+    <!-- Fase e etapas ativas -->
+    <section class="card q-etapa" aria-labelledby="q-et">
+      <header class="card__header">
+        <h2 id="q-et"><p-icon name="ramo" [size]="16" class="text-brand" /> Fase e etapas ativas</h2>
+        <a [routerLink]="['../jornada']" class="btn btn--ghost btn--sm">Jornada <p-icon name="chevron-direita" [size]="14" /></a>
+      </header>
+      <div class="card__body pt-3.5">
+        <div class="between">
+          <p class="fase-atual">{{ r.etapa.fase_atual_nome }}</p>
+          <span class="badge badge--brand badge--plain">{{ r.etapa.progresso.percentual }}%</span>
+        </div>
+        <p class="muted xsmall mt-0.5">{{ r.etapa.progresso.concluidas }} de {{ r.etapa.progresso.aplicaveis }} etapas aplicáveis concluídas</p>
+        @if (r.etapa.em_curso.length) {
+          <p class="subtitulo">Em andamento ({{ r.etapa.em_curso.length }})</p>
+          <ul class="etapas">
+            @for (e of r.etapa.em_curso; track e.id) {
+              <li>
+                <a [routerLink]="['../jornada']" [queryParams]="{ etapa: e.id }">
+                  <span class="tag">{{ e.codigo }}</span> <span class="grow truncate">{{ e.nome }}</span>
+                </a>
+                <p-status tipo="etapa" [valor]="e.situacao" />
+              </li>
+            }
+          </ul>
+        }
+        @if (r.etapa.disponiveis.length) {
+          <p class="subtitulo">Prontas para começar ({{ r.etapa.disponiveis.length }})</p>
+          <ul class="etapas">
+            @for (e of r.etapa.disponiveis.slice(0, 4); track e.id) {
+              <li>
+                <a [routerLink]="['../jornada']" [queryParams]="{ etapa: e.id }">
+                  <span class="tag">{{ e.codigo }}</span> <span class="grow truncate">{{ e.nome }}</span>
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </section>
+
+    <!-- Impedimentos e bloqueios -->
+    <section class="card q-impede" aria-labelledby="q-imp">
+      <header class="card__header">
+        <h2 id="q-imp"><p-icon name="impedimento" [size]="16" class="text-risk" /> Impedimentos e atenção</h2>
+        @if (r.impedimentos.pendencias.length + r.impedimentos.etapas_em_exigencia.length + r.impedimentos.etapas_para_revisar.length; as totalImp) {
+          <span class="badge badge--risk">{{ totalImp }}</span>
+        }
+      </header>
+      @if (semImpedimentos()) {
+        <p-empty titulo="Nada travando" texto="Sem pendências impeditivas, exigências ou revisões abertas." [compacto]="true" />
+      } @else {
+        <ul class="list">
+          @for (p of r.impedimentos.pendencias; track p.id) {
+            <li><p-pendencia-item [p]="p" [mostrarEmpreendimento]="false" (abrir)="pendenciaAberta.set($event)" /></li>
+          }
+          @for (e of r.impedimentos.etapas_em_exigencia; track e.id) {
+            <li class="linha">
+              <p-icon name="carimbo" class="text-risk" />
+              <div class="linha__main">
+                <a class="linha__title" [routerLink]="['../protocolos']">Etapa {{ e.codigo }} em exigência</a>
+                <div class="linha__meta">{{ e.nome }}</div>
+              </div>
+            </li>
+          }
+          @for (e of r.impedimentos.etapas_para_revisar; track e.id) {
+            <li class="linha">
+              <p-icon name="atualizar" class="text-warn" />
+              <div class="linha__main">
+                <a class="linha__title" [routerLink]="['../jornada']" [queryParams]="{ etapa: e.id }">Revisar etapa {{ e.codigo }}</a>
+                <div class="linha__meta">{{ e.motivo }}</div>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Responsáveis com pendências -->
+    <section class="card q-quem" aria-labelledby="q-quem">
+      <header class="card__header">
+        <h2 id="q-quem"><p-icon name="pessoas" [size]="16" class="text-brand" /> Responsáveis em aberto</h2>
+        <a [routerLink]="['../pendencias']" class="btn btn--ghost btn--sm">Pendências <p-icon name="chevron-direita" [size]="14" /></a>
+      </header>
+      @if (r.quem_age.length) {
+        <ul class="list">
+          @for (g of r.quem_age; track g.chave) {
+            <li class="linha items-center">
+              <span class="avatar" [class.avatar--sem]="g.chave === 'sem'" aria-hidden="true">
+                <p-icon [name]="g.tipo === 'orgao' ? 'orgao' : g.chave === 'sem' ? 'alerta' : 'pessoa'" [size]="15" />
+              </span>
+              <div class="linha__main">
+                <div class="linha__title" [class.text-warn]="g.chave === 'sem'">{{ g.nome }}</div>
+                <div class="linha__meta">
+                  {{ g.pendencias.length }} pendência(s)
+                  @if (g.atrasadas) { <span class="badge badge--risk">{{ g.atrasadas }} em atraso</span> }
+                </div>
+              </div>
+              <div class="linha__aside small">
+                <span [class]="'prazo--' + tom(g.proximo_prazo)">{{ g.proximo_prazo | prazo }}</span>
+                @if (g.proximo_prazo) { <span class="xsmall muted">{{ g.proximo_prazo | dataBr }}</span> }
+              </div>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p-empty titulo="Ninguém com pendências" [compacto]="true" />
+      }
+    </section>
+
+    <!-- Últimas movimentações -->
+    <section class="card q-mudou" aria-labelledby="q-mudou">
+      <header class="card__header">
+        <div>
+          <h2 id="q-mudou"><p-icon name="historico" [size]="16" class="text-brand" /> Últimas movimentações</h2>
+          <p class="card__subtitle">Desde a {{ r.mudancas.referencia }}</p>
+        </div>
+        <a [routerLink]="['../historico']" class="btn btn--ghost btn--sm">Histórico completo <p-icon name="chevron-direita" [size]="14" /></a>
+      </header>
+      <div class="card__body">
+        @if (r.mudancas.itens.length) {
+          <ul class="timeline grid gap-x-8 md:grid-cols-2">
+            @for (m of r.mudancas.itens.slice(0, 8); track $index) {
+              <li>
+                <span class="dot"></span>
+                <p class="text-[0.8125rem] font-medium text-ink-900">{{ m.descricao }}</p>
+                <p class="when">{{ acoes[m.acao] ?? m.acao }} · {{ m.usuario }} · {{ m.quando | relativo }}</p>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted small">Nenhum registro desde então.</p>
+        }
+      </div>
+    </section>
+  </div>
+} @else {
+  <div class="grid-2"><div class="skeleton" style="height: 200px"></div><div class="skeleton" style="height: 200px"></div></div>
+}
+
+<p-pendencia-detalhe [id]="pendenciaAberta()" [podeRegistrar]="atual.emp()?.pode_registrar ?? false"
+                     (fechar)="pendenciaAberta.set(null)" (alterada)="atual.alterado(); versao.set(versao() + 1)" />

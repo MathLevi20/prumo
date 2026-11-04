@@ -1,0 +1,131 @@
+<div class="login">
+  <!-- Hero -->
+  <section class="login__hero" aria-hidden="true">
+    <div class="flex items-center gap-3">
+      <svg viewBox="0 0 40 40" class="size-11 flex-none" aria-hidden="true">
+        <rect width="40" height="40" rx="12" fill="#c6f06e" />
+        <path d="M11 11h18" stroke="#0e1d18" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M20 11v5.5" stroke="#0e1d18" stroke-width="2" stroke-linecap="round" />
+        <path d="M13.5 16.5h13L20 32z" fill="#136f5f" />
+        <path d="M20 16.5 16 26h8z" fill="#0e1d18" opacity=".18" />
+      </svg>
+      <div>
+        <p class="text-xl font-medium tracking-tight text-white" style="font-family: var(--font-display)">Prumo</p>
+        <p class="text-[11px] font-semibold tracking-[0.14em] text-[#93a59d] uppercase">Repasse CCA · B2G</p>
+      </div>
+    </div>
+
+    <div class="relative mt-auto max-w-2xl">
+      <p class="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-[#e9efe6] ring-1 ring-white/15">
+        <span class="size-1.5 rounded-full bg-lime"></span> Licenciamento e regularização habitacional
+      </p>
+      <h1 class="login__title">Cada empreendimento,<br /><em>no prumo.</em></h1>
+      <p class="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-[#9fb3a9]">
+        Do terreno à entrega: status, pendências e decisões rastreáveis entre todos os atores.
+      </p>
+      <ul class="mt-7 grid max-w-lg gap-2.5">
+        @for (p of pilares.slice(0, 3); track p.titulo) {
+          <li class="flex items-center gap-3 text-[0.875rem] text-[#e9efe6]">
+            <span class="grid size-8 flex-none place-items-center rounded-[10px] bg-lime/15 text-lime"><p-icon [name]="p.icone" [size]="16" /></span>
+            <span><strong class="font-semibold text-white">{{ p.titulo }}.</strong>&nbsp;<span class="text-[#9fb3a9]">{{ p.texto }}</span></span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <svg class="login__art" viewBox="0 0 520 240" fill="none" aria-hidden="true">
+      <g opacity=".55">
+        <rect x="60" y="120" width="74" height="120" rx="6" fill="#0a1a15" />
+        <rect x="150" y="74" width="86" height="166" rx="6" fill="#0c221b" />
+        <rect x="252" y="102" width="70" height="138" rx="6" fill="#0a1a15" />
+        <rect x="338" y="140" width="84" height="100" rx="6" fill="#0c221b" />
+        <g fill="#c6f06e">
+          <rect x="74" y="136" width="10" height="10" rx="2" /><rect x="98" y="136" width="10" height="10" rx="2" />
+          <rect x="164" y="90" width="11" height="11" rx="2" /><rect x="188" y="90" width="11" height="11" rx="2" />
+          <rect x="164" y="116" width="11" height="11" rx="2" /><rect x="188" y="116" width="11" height="11" rx="2" />
+          <rect x="266" y="118" width="10" height="10" rx="2" /><rect x="290" y="118" width="10" height="10" rx="2" />
+        </g>
+        <g fill="#f3b27a">
+          <rect x="212" y="90" width="11" height="11" rx="2" />
+          <rect x="352" y="156" width="11" height="11" rx="2" /><rect x="376" y="156" width="11" height="11" rx="2" />
+        </g>
+      </g>
+      <path d="M0 240h520" stroke="#c6f06e" stroke-opacity=".22" stroke-width="2" />
+    </svg>
+
+    <p class="relative mt-6 text-[11px] text-[#6f8279]">Ferramenta própria da Repasse CCA, sem vínculo oficial com a CAIXA, prefeituras ou cartórios.</p>
+  </section>
+
+  <!-- Formulário -->
+  <section class="login__panel">
+    <div class="login__form">
+      <div class="mb-8 flex items-center gap-3 lg:hidden">
+        <svg viewBox="0 0 40 40" class="size-10" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#c6f06e" />
+          <path d="M11 11h18" stroke="#0e1d18" stroke-width="2.2" stroke-linecap="round" />
+          <path d="M20 11v5.5" stroke="#0e1d18" stroke-width="2" stroke-linecap="round" />
+          <path d="M13.5 16.5h13L20 32z" fill="#136f5f" />
+        </svg>
+        <div><p class="text-lg font-medium" style="font-family: var(--font-display)">Prumo</p><p class="text-xs text-ink-500">Repasse CCA · B2G</p></div>
+      </div>
+
+      @if (etapa() === 'senha') {
+        <form (ngSubmit)="entrar()" novalidate class="flex flex-col gap-5">
+          <div>
+            <p class="page-header__eyebrow">Acesso restrito</p>
+            <h2 class="text-[2rem] leading-tight">Entrar</h2>
+            <p class="mt-1.5 text-ink-600">Use o e-mail e a senha fornecidos pelo administrador.</p>
+          </div>
+
+          @if (erro()) {
+            <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div>
+          }
+
+          <div class="field">
+            <label class="field__label" for="email">E-mail</label>
+            <input id="email" name="email" type="email" class="input h-11" autocomplete="username" [(ngModel)]="email" autofocus placeholder="nome@empresa.com.br" />
+          </div>
+          <div class="field">
+            <label class="field__label" for="senha">Senha</label>
+            <div class="relative">
+              <input id="senha" name="senha" class="input h-11 pr-24" [type]="mostrarSenha() ? 'text' : 'password'" autocomplete="current-password" [(ngModel)]="senha" />
+              <button type="button" class="btn btn--ghost btn--sm absolute top-1/2 right-1.5 -translate-y-1/2" (click)="mostrarSenha.set(!mostrarSenha())"
+                      [attr.aria-pressed]="mostrarSenha()">{{ mostrarSenha() ? 'Ocultar' : 'Mostrar' }}</button>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="enviando()">
+            @if (enviando()) { <span class="spinner"></span> Verificando… } @else { Entrar <p-icon name="seta-direita" [size]="17" /> }
+          </button>
+
+          <p class="flex items-start gap-2 border-t border-dashed border-ink-200 pt-4 text-xs leading-relaxed text-ink-500">
+            <p-icon name="cadeado" [size]="14" class="mt-0.5" />
+            Esqueceu a senha? Peça ao administrador uma senha provisória. Após 5 tentativas, o acesso fica bloqueado por 15 minutos.
+          </p>
+        </form>
+      } @else {
+        <form (ngSubmit)="confirmarCodigo()" novalidate class="flex flex-col gap-5">
+          <div>
+            <p class="page-header__eyebrow">Verificação</p>
+            <h2 class="text-[2rem] leading-tight">Duas etapas</h2>
+            <p class="mt-1.5 text-ink-600">Olá, {{ nome() }}. Digite o código de 6 dígitos do autenticador.</p>
+          </div>
+          @if (erro()) {
+            <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div>
+          }
+          <div class="field">
+            <label class="field__label" for="codigo">Código de verificação</label>
+            <input #campoCodigo id="codigo" name="codigo" class="input h-14 text-center font-mono text-2xl tracking-[0.5em]" inputmode="numeric"
+                   autocomplete="one-time-code" maxlength="6" placeholder="000000" [(ngModel)]="codigo" />
+          </div>
+          <button type="submit" class="btn btn--primary btn--lg btn--block" [disabled]="enviando() || codigo.length !== 6">
+            @if (enviando()) { <span class="spinner"></span> } Confirmar
+          </button>
+          <button type="button" class="btn btn--ghost" (click)="voltar()"><p-icon name="chevron-esquerda" [size]="16" /> Usar outra conta</button>
+        </form>
+      }
+
+      <p class="mt-6 text-center text-xs text-ink-500">Sessão de 8 horas · encerrada ao fechar o navegador</p>
+    </div>
+  </section>
+</div>

@@ -1,0 +1,83 @@
+:host { display: block; background: var(--canvas-strong); min-height: 100vh; padding-bottom: 40px; }
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-200);
+}
+
+.folha {
+  max-width: 210mm;
+  margin: 24px auto;
+  padding: 18mm 16mm;
+  background: #fff;
+  box-shadow: var(--shadow-md);
+  border-radius: 4px;
+  font-size: 12.5px;
+  color: var(--ink-900);
+  @media (max-width: 800px) { margin: 0; padding: 20px 16px; border-radius: 0; }
+}
+
+.cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--brand-700);
+  &__data { text-align: right; font-size: 11px; color: var(--ink-500); }
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  strong { display: block; font-size: 15px; color: var(--brand-700); }
+  span { display: block; font-size: 11px; color: var(--ink-500); text-transform: uppercase; letter-spacing: 0.06em; }
+}
+
+.titulo { margin: 18px 0 14px; h1 { font-size: 22px; } p { color: var(--ink-500); margin-top: 4px; } }
+
+.destaque {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--line-200);
+  border: 1px solid var(--line-200);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 18px;
+  > div { background: var(--canvas); padding: 10px 12px; }
+  .rotulo { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-500); }
+  strong { font-size: 14px; }
+  @media (max-width: 640px) { grid-template-columns: 1fr 1fr; }
+}
+
+section { margin-top: 18px; break-inside: avoid-page; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--brand-700); margin-bottom: 8px; }
+
+.t {
+  width: 100%;
+  border-collapse: collapse;
+  th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-500); padding: 6px 8px; border-bottom: 1.5px solid var(--line-200); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line-100); vertical-align: top; }
+  tr { break-inside: avoid; }
+  tr.atual td { background: var(--brand-50); font-weight: 600; }
+  .num { text-align: right; }
+  .sub { font-size: 11px; color: var(--ink-500); margin-top: 2px; }
+}
+.risco { color: var(--risk-700); font-weight: 600; }
+.tag-imp { margin-left: 6px; font-size: 9.5px; text-transform: uppercase; padding: 1px 5px; border-radius: 3px; background: var(--risk-50); color: var(--risk-700); font-weight: 700; }
+.vazio { color: var(--ink-500); font-style: italic; }
+.mudancas { margin: 0; padding-left: 0; list-style: none; li { padding: 4px 0; border-bottom: 1px dashed var(--line-100); } span { color: var(--ink-500); margin-right: 8px; font-variant-numeric: tabular-nums; } }
+.rodape { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--line-200); font-size: 10px; color: var(--ink-500); }
+
+@media print {
+  :host { background: #fff; padding: 0; }
+  .folha { box-shadow: none; margin: 0; padding: 0; max-width: none; }
+  @page { size: A4; margin: 14mm 12mm; }
+}

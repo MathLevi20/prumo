@@ -1,0 +1,191 @@
+<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+
+<div class="layout" [class.collapsed]="recolhido()" [class.mobile-open]="menuAberto()">
+  <!-- Menu lateral -->
+  <aside class="sidebar" aria-label="Navegação principal">
+    <div class="brand">
+      <a routerLink="/painel" class="brand-link" aria-label="Prumo — início">
+        <svg viewBox="0 0 40 40" class="size-9 flex-none" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#c6f06e" />
+          <path d="M11 11h18" stroke="#0e1d18" stroke-width="2.2" stroke-linecap="round" />
+          <path d="M20 11v5.5" stroke="#0e1d18" stroke-width="2" stroke-linecap="round" />
+          <path d="M13.5 16.5h13L20 32z" fill="#136f5f" />
+          <path d="M20 16.5 16 26h8z" fill="#0e1d18" opacity=".18" />
+        </svg>
+        <span class="brand-text">
+          <strong>Prumo</strong>
+          <span>Repasse CCA · B2G</span>
+        </span>
+      </a>
+      <button type="button" class="sidebar-close" (click)="menuAberto.set(false)" aria-label="Fechar menu">
+        <p-icon name="fechar" [size]="18" />
+      </button>
+    </div>
+
+    <nav>
+      @for (g of grupos(); track g.titulo) {
+        <div class="group">
+          <div class="group-label">{{ g.titulo }}</div>
+          @for (item of g.itens; track item.rota) {
+            <a [routerLink]="item.rota" routerLinkActive="active" #rla="routerLinkActive" [attr.title]="recolhido() ? item.rotulo : null"
+               [attr.aria-current]="rla.isActive ? 'page' : null">
+              <p-icon [name]="item.icone" [size]="18" />
+              <span class="label">{{ item.rotulo }}</span>
+              @if (item.rota === '/agente' && agenteNaoLidas()) {
+                <span class="count">{{ agenteNaoLidas() > 9 ? '9+' : agenteNaoLidas() }}</span>
+              }
+            </a>
+          }
+        </div>
+      }
+    </nav>
+
+    <div class="sidebar-card">
+      <span class="pulse" aria-hidden="true"></span>
+      <div>
+        <strong>Sistema operando</strong>
+        <span>Tudo certo por aqui</span>
+      </div>
+    </div>
+
+    <button type="button" class="collapse-btn" (click)="alternarRecolhido()"
+            [attr.aria-label]="recolhido() ? 'Expandir menu' : 'Recolher menu'">
+      <p-icon [name]="recolhido() ? 'chevron-direita' : 'chevron-esquerda'" [size]="16" />
+      <span class="label">Recolher menu</span>
+    </button>
+  </aside>
+
+  <div class="scrim" (click)="menuAberto.set(false)" aria-hidden="true"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button type="button" class="btn btn--ghost btn--icon menu-btn" (click)="menuAberto.set(true)" aria-label="Abrir menu">
+        <p-icon name="menu" [size]="18" />
+      </button>
+
+      <div class="crumb">
+        <span class="section">{{ secao() }}</span>
+        <span class="date">{{ hoje }}</span>
+      </div>
+
+      <!-- Busca rápida -->
+      <div class="relative ml-auto" #areaBusca>
+        <button type="button" (click)="abrirBusca()" aria-haspopup="listbox" [attr.aria-expanded]="buscaAberta()"
+                class="btn btn--sm search-trigger" aria-label="Buscar empreendimento">
+          <p-icon name="busca" [size]="16" />
+          <span class="hidden sm:inline">Buscar</span>
+          <kbd class="hidden md:inline">Ctrl K</kbd>
+        </button>
+        @if (buscaAberta()) {
+          <div class="search-pop" role="dialog" aria-label="Busca rápida">
+            <div class="search-pop__top">
+              <p-icon name="busca" [size]="17" />
+              <input #campoBusca type="search" placeholder="Nome, empresa ou município" [ngModel]="termo()"
+                     (ngModelChange)="termo.set($event); indice.set(0)" (keydown)="teclaBusca($event)"
+                     role="combobox" aria-controls="busca-lista" aria-autocomplete="list"
+                     [attr.aria-activedescendant]="'busca-op-' + indice()" />
+              <kbd class="rounded-md border border-ink-200 px-1.5 py-0.5 text-[11px] text-ink-500">Esc</kbd>
+            </div>
+            <ul id="busca-lista" role="listbox">
+              @for (e of resultados(); track e.id; let i = $index) {
+                <li [id]="'busca-op-' + i" role="option" [attr.aria-selected]="i === indice()" (click)="irPara(e.id)" (mouseenter)="indice.set(i)">
+                  <span class="ico"><p-icon name="predio" [size]="16" /></span>
+                  <span class="txt">
+                    <strong>{{ e.nome }}</strong>
+                    <small>{{ e.empresa_nome }} · {{ e.municipio }}/{{ e.uf }}</small>
+                  </span>
+                  <p-icon name="seta-direita" [size]="15" />
+                </li>
+              } @empty {
+                <li class="search-pop__empty">Nenhum empreendimento encontrado.</li>
+              }
+            </ul>
+          </div>
+        }
+      </div>
+
+      <!-- Avisos -->
+      <div class="notif" #areaAvisos>
+        <button type="button" class="btn btn--icon" (click)="avisosAbertos.set(!avisosAbertos()); carregarAvisos()"
+                [attr.aria-label]="'Avisos: ' + (avisos()?.total ?? 0)" aria-haspopup="dialog" [attr.aria-expanded]="avisosAbertos()">
+          <p-icon name="sino" [size]="18" />
+          @if (avisos()?.total) {
+            <span class="dot">{{ avisos()!.total > 99 ? '99+' : avisos()!.total }}</span>
+          }
+        </button>
+        @if (avisosAbertos()) {
+          <div class="notif-pop" role="dialog" aria-label="Avisos">
+            <div class="flex items-center justify-between border-b border-ink-100 px-4 py-3">
+              <div>
+                <p class="font-semibold">Avisos</p>
+                <p class="text-xs text-ink-500">Atrasos, vencimentos e exigências</p>
+              </div>
+              @if (avisos()?.altas) { <span class="badge badge--risk">{{ avisos()!.altas }} urgente(s)</span> }
+            </div>
+            <ul class="max-h-[420px] overflow-y-auto">
+              @for (a of avisos()?.itens ?? []; track $index) {
+                <li>
+                  <button type="button" (click)="abrirAviso(a)" class="flex w-full items-start gap-3 border-b border-ink-100 px-4 py-3 text-left transition last:border-0 hover:bg-surface-2">
+                    <span class="mt-1.5 size-2 flex-none rounded-full" [class]="a.gravidade === 'alta' ? 'bg-red-600' : 'bg-brass-500'"></span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block text-sm font-medium text-ink-900">{{ a.titulo }}</span>
+                      <span class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-500">
+                        {{ a.empreendimento.nome }}
+                        @if (a.meu) { <span class="badge badge--brand badge--plain h-[18px]!">comigo</span> }
+                      </span>
+                    </span>
+                    <span class="flex-none text-xs font-semibold" [class]="a.gravidade === 'alta' ? 'text-red-700' : 'text-amber-700'">{{ rotuloAviso(a) }}</span>
+                  </button>
+                </li>
+              } @empty {
+                <li class="flex flex-col items-center gap-2 px-6 py-10 text-center text-ink-500">
+                  <span class="grid size-11 place-items-center rounded-full bg-emerald-50 text-emerald-700"><p-icon name="check" [size]="20" /></span>
+                  Tudo em dia. Nenhum aviso agora.
+                </li>
+              }
+            </ul>
+            <a routerLink="/prazos" class="block border-t border-ink-100 bg-surface-2 px-4 py-2.5 text-center text-sm font-medium">Ver todos os prazos</a>
+          </div>
+        }
+      </div>
+
+      <button type="button" class="btn btn--icon" (click)="tema.alternar()" aria-label="Alternar tema">
+        <p-icon [name]="tema.tema() === 'dark' ? 'sol' : 'lua'" [size]="18" />
+      </button>
+
+      <!-- Usuário -->
+      <div class="user" #areaUsuario>
+        <button type="button" class="user-btn" (click)="usuarioAberto.set(!usuarioAberto())" aria-haspopup="menu" [attr.aria-expanded]="usuarioAberto()">
+          <span class="avatar sm" aria-hidden="true">{{ iniciais() }}</span>
+          <span class="who">
+            <strong>{{ auth.usuario()?.nome }}</strong>
+            <small>{{ auth.usuario()?.orgao_nome || auth.usuario()?.papel_label }}</small>
+          </span>
+          <p-icon name="chevron-baixo" [size]="14" />
+        </button>
+        @if (usuarioAberto()) {
+          <div class="menu-scrim" (click)="usuarioAberto.set(false)" aria-hidden="true"></div>
+          <div class="menu" role="menu">
+            <div class="menu-head">
+              <span class="avatar" aria-hidden="true">{{ iniciais() }}</span>
+              <div class="min-w-0">
+                <p class="truncate font-semibold">{{ auth.usuario()?.nome }}</p>
+                <p class="truncate text-xs text-ink-500">{{ auth.usuario()?.email }}</p>
+              </div>
+            </div>
+            <p class="flex items-center gap-1.5 px-3 py-2 text-xs" [class]="auth.usuario()?.mfa_ativo ? 'text-emerald-700' : 'text-amber-700'">
+              <p-icon [name]="auth.usuario()?.mfa_ativo ? 'escudo-check' : 'escudo'" [size]="14" />
+              {{ auth.usuario()?.mfa_ativo ? 'Duas etapas ativo' : 'Duas etapas desativado' }}
+            </p>
+            <a routerLink="/conta" role="menuitem"><p-icon name="chave" [size]="16" /> Segurança da conta</a>
+            <button type="button" role="menuitem" (click)="sair()"><p-icon name="sair" [size]="16" /> Sair</button>
+          </div>
+        }
+      </div>
+    </header>
+
+    <main id="conteudo" tabindex="-1" class="content outline-none">
+      <router-outlet />
+    </main>
+  </div>
+</div>

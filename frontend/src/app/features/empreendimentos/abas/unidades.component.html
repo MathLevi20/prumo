@@ -1,0 +1,192 @@
+<div class="grid-2">
+  <section class="card">
+    <header class="card__header">
+      <div>
+        <h3><p-icon name="terreno" [size]="16" /> Terreno e Georreferenciamento</h3>
+        <p class="card__subtitle">Conferência entre matrícula e polígono georreferenciado (Lei 6.015/73, art. 213)</p>
+      </div>
+      @if (pode() && !terrenos().length) { <button type="button" class="btn btn--sm" (click)="abrir('terreno')"><p-icon name="mais" [size]="14" /> Cadastrar</button> }
+    </header>
+    <div class="card__body">
+      @for (t of terrenos(); track t.id) {
+        <dl class="kv">
+          <dt>Endereço</dt><dd>{{ t.endereco }}</dd>
+          <dt>Matrícula</dt><dd>{{ t.matricula || '—' }}</dd>
+          <dt>Cartório</dt><dd>{{ t.cartorio || '—' }}</dd>
+          <dt>Área (matrícula)</dt><dd>{{ t.area_m2 ? (+t.area_m2).toLocaleString('pt-BR') + ' m²' : '—' }}</dd>
+          <dt>Área (polígono)</dt>
+          <dd class="flex flex-wrap items-center gap-2">
+            @if (t.area_calculada_m2) {
+              <strong>{{ (+t.area_calculada_m2).toLocaleString('pt-BR') }} m²</strong>
+              @if (t.divergencia_area_pct !== null && t.divergencia_area_pct !== undefined) {
+                <span class="badge badge--plain xsmall" [class.badge--ok]="t.divergencia_area_pct <= 5" [class.badge--warn]="t.divergencia_area_pct > 5 && t.divergencia_area_pct <= 15" [class.badge--risk]="t.divergencia_area_pct > 15">
+                  {{ t.divergencia_area_pct <= 5 ? 'Compatível' : 'Divergência' }} ({{ t.divergencia_area_pct }}%)
+                </span>
+              }
+            } @else {
+              <span class="muted">Polígono ainda não demarcado</span>
+            }
+          </dd>
+          <dt>Aquisição</dt><dd>{{ t.forma_aquisicao_label }}</dd>
+        </dl>
+
+        <!-- Mapa do polígono georreferenciado -->
+        <div class="mt-4 overflow-hidden rounded-xl border border-ink-200">
+          <p-mapa class="block h-[220px]"
+                  [pontos]="pontoEmpreendimento()"
+                  [poligono]="editandoPoligono() === t.id ? poligonoRascunho() : (t.poligono ?? [])"
+                  [desenhavel]="editandoPoligono() === t.id"
+                  (poligonoChange)="aoMudarPoligonoMapa($event)" />
+        </div>
+
+        @if (pode()) {
+          @if (editandoPoligono() === t.id) {
+            <div class="mt-3 space-y-2 rounded-lg border border-brand-200 bg-surface-2 p-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span>Clique no mapa ou cole o JSON de coordenadas (<strong>{{ poligonoRascunho().length }}</strong> vértice(s)).</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" class="btn btn--ghost btn--sm" (click)="aoMudarPoligonoMapa([])">Limpar</button>
+                  <button type="button" class="btn btn--sm" (click)="editandoPoligono.set(null)">Cancelar</button>
+                  <button type="button" class="btn btn--primary btn--sm" [disabled]="salvandoPoligono()" (click)="salvarPoligono(t)">
+                    Salvar polígono
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label class="field__label text-[11px]" [attr.for]="'poli-json-' + t.id">Coordenadas do polígono ([[lat, lng], ...])</label>
+                <textarea [id]="'poli-json-' + t.id" rows="2" class="textarea font-mono text-xs"
+                          [ngModel]="poligonoJson()" (ngModelChange)="aoMudarPoligonoJson($event)"
+                          placeholder="[[-5.0728, -42.7846], [-5.0728, -42.7840], [-5.0724, -42.7840], [-5.0724, -42.7846]]"></textarea>
+              </div>
+            </div>
+          } @else {
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+              <button type="button" class="btn btn--sm" [disabled]="salvandoPoligono()" (click)="demarcarAutomatico(t)">
+                <p-icon name="mapa" [size]="14" /> {{ t.poligono?.length ? 'Recalcular gleba padrão' : 'Demarcar gleba no mapa' }}
+              </button>
+              <button type="button" class="btn btn--ghost btn--sm" (click)="iniciarDesenhoPoligono(t)">
+                Desenhar vértices
+              </button>
+              <button type="button" class="btn btn--ghost btn--sm" (click)="abrir('terreno', $any(t))">
+                <p-icon name="lapis" [size]="14" /> Editar dados
+              </button>
+            </div>
+          }
+        }
+      } @empty {
+        <p class="muted small">Nenhum terreno cadastrado.</p>
+      }
+    </div>
+  </section>
+
+  <section class="card">
+    <header class="card__header">
+      <div><h3><p-icon name="camadas" [size]="16" /> Tipologias</h3><p class="card__subtitle">Valores são estimativas internas</p></div>
+      @if (pode()) { <button type="button" class="btn btn--sm" (click)="abrir('tipologia')"><p-icon name="mais" [size]="14" /> Tipologia</button> }
+    </header>
+    @if (tipologias().length) {
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Tipologia</th><th class="num">Área</th><th class="num">Valor est.</th><th class="num">Unid.</th></tr></thead>
+          <tbody>
+            @for (t of tipologias(); track t.id) {
+              <tr><td class="cell-title">{{ t.nome }}</td><td class="num">{{ t.area_privativa_m2 ? t.area_privativa_m2 + ' m²' : '—' }}</td><td class="num">{{ t.valor_estimado | moeda }}</td><td class="num">{{ t.total_unidades }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="card__body"><p class="muted small">Nenhuma tipologia cadastrada.</p></div>
+    }
+  </section>
+</div>
+
+<section class="card mt-4">
+  <header class="card__header">
+    <div>
+      <h3><p-icon name="predio" [size]="16" /> Unidades</h3>
+      <p class="card__subtitle">Estrutura para comercialização e repasses. Clique numa unidade para mudar a situação.</p>
+    </div>
+    @if (pode()) { <button type="button" class="btn btn--sm" (click)="abrir('lote')"><p-icon name="mais" [size]="14" /> Criar em lote</button> }
+  </header>
+  @if (unidades().length) {
+    <div class="card__body">
+      <div class="resumo-unid">
+        <span><strong>{{ resumo().total }}</strong> unidades</span>
+        <span class="u u--disponivel">{{ resumo().disponivel }} disponíveis</span>
+        <span class="u u--reservada">{{ resumo().reservada }} reservadas</span>
+        <span class="u u--vendida">{{ resumo().vendida }} vendidas</span>
+        <span class="u u--repassada">{{ resumo().repassada }} repassadas</span>
+      </div>
+      <div class="predio">
+        @for (a of andares(); track a.bloco + a.andar) {
+          <div class="andar">
+            <span class="andar__rotulo">Bl. {{ a.bloco }} · {{ a.andar }}º</span>
+            <div class="andar__unidades">
+              @for (u of a.unidades; track u.id) {
+                <button type="button" class="unid" [class]="'unid unid--' + u.situacao" [disabled]="!pode()" (click)="unidadeAberta.set(u)"
+                        [attr.aria-label]="'Unidade ' + u.identificacao + ': ' + u.situacao_label" [title]="(u.tipologia_nome ?? '') + ' · ' + u.situacao_label">
+                  {{ u.identificacao }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  } @else {
+    <p-empty icone="predio" titulo="Nenhuma unidade" texto="Crie as unidades em lote informando bloco, andares e unidades por andar." [compacto]="true" />
+  }
+</section>
+
+<p-modal [aberto]="!!unidadeAberta()" [titulo]="'Unidade ' + (unidadeAberta()?.identificacao ?? '')" [subtitulo]="unidadeAberta()?.tipologia_nome ?? ''" tamanho="sm" (fechar)="unidadeAberta.set(null)">
+  <div class="stack-sm">
+    @for (s of situacoes; track s.valor) {
+      <button type="button" class="btn btn--block opcao-sit" [class.btn--primary]="unidadeAberta()?.situacao === s.valor" (click)="mudarSituacao(unidadeAberta()!, s.valor)">
+        <span class="bola" [class]="'bola bola--' + s.valor"></span> {{ s.nome }}
+      </button>
+    }
+  </div>
+</p-modal>
+
+<p-modal [aberto]="!!form()" [titulo]="form() === 'terreno' ? 'Terreno' : form() === 'tipologia' ? 'Nova tipologia' : 'Criar unidades em lote'" (fechar)="form.set(null)">
+  <form id="form-unid" class="form-grid" (ngSubmit)="salvar()">
+    @if (erro()) { <div class="callout callout--risk span-2" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+    @switch (form()) {
+      @case ('terreno') {
+        <div class="field span-2"><label class="field__label" for="te-end">Endereço<span class="req">*</span></label><input id="te-end" name="end" class="input" [(ngModel)]="dados['endereco']" /></div>
+        <div class="field"><label class="field__label" for="te-mat">Matrícula</label><input id="te-mat" name="mat" class="input" [(ngModel)]="dados['matricula']" /></div>
+        <div class="field"><label class="field__label" for="te-area">Área (m²)</label><input id="te-area" name="area" type="number" class="input" [(ngModel)]="dados['area_m2']" /></div>
+        <div class="field"><label class="field__label" for="te-cart">Cartório</label><input id="te-cart" name="cart" class="input" [(ngModel)]="dados['cartorio']" /></div>
+        <div class="field"><label class="field__label" for="te-forma">Forma de aquisição</label>
+          <select id="te-forma" name="forma" class="select" [(ngModel)]="dados['forma_aquisicao']">
+            <option value="proprio">Próprio</option><option value="compra">Compra</option><option value="permuta">Permuta</option><option value="integralizacao">Integralização</option>
+          </select>
+        </div>
+      }
+      @case ('tipologia') {
+        <div class="field span-2"><label class="field__label" for="ti-nome">Nome<span class="req">*</span></label><input id="ti-nome" name="nome" class="input" [(ngModel)]="dados['nome']" placeholder="Ex.: 2 quartos · 58 m²" /></div>
+        <div class="field"><label class="field__label" for="ti-area">Área privativa (m²)</label><input id="ti-area" name="area" type="number" class="input" [(ngModel)]="dados['area_privativa_m2']" /></div>
+        <div class="field"><label class="field__label" for="ti-q">Quartos</label><input id="ti-q" name="q" type="number" class="input" [(ngModel)]="dados['quartos']" /></div>
+        <div class="field span-2"><label class="field__label" for="ti-v">Valor estimado (R$)</label><input id="ti-v" name="v" type="number" class="input" [(ngModel)]="dados['valor_estimado']" /><span class="field__hint">Estimativa interna</span></div>
+      }
+      @case ('lote') {
+        <div class="field"><label class="field__label" for="lo-b">Bloco</label><input id="lo-b" name="b" class="input" [(ngModel)]="dados['bloco']" /></div>
+        <div class="field"><label class="field__label" for="lo-t">Tipologia</label>
+          <select id="lo-t" name="t" class="select" [(ngModel)]="dados['tipologia']">
+            <option [ngValue]="null">— Nenhuma —</option>
+            @for (t of tipologias(); track t.id) { <option [ngValue]="t.id">{{ t.nome }}</option> }
+          </select>
+        </div>
+        <div class="field"><label class="field__label" for="lo-ai">Andar inicial</label><input id="lo-ai" name="ai" type="number" class="input" [(ngModel)]="dados['andar_inicial']" /></div>
+        <div class="field"><label class="field__label" for="lo-a">Andares</label><input id="lo-a" name="a" type="number" min="1" max="60" class="input" [(ngModel)]="dados['andares']" /></div>
+        <div class="field"><label class="field__label" for="lo-p">Unidades por andar</label><input id="lo-p" name="p" type="number" min="1" max="40" class="input" [(ngModel)]="dados['por_andar']" /></div>
+        <p class="span-2 small muted">Serão criadas {{ +$any(dados['andares']) * +$any(dados['por_andar']) || 0 }} unidades, numeradas por andar (ex.: 101, 102… 201, 202…).</p>
+      }
+    }
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="form.set(null)">Cancelar</button>
+    <button type="submit" form="form-unid" class="btn btn--primary">Salvar</button>
+  </ng-container>
+</p-modal>

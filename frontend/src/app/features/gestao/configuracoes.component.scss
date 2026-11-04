@@ -1,0 +1,7 @@
+.perfis { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.perfil { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px dashed var(--line-200); border-radius: var(--radius); }
+.perfis-escolha { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; legend { margin-bottom: 8px; } }
+.senha { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--canvas); border: 1px solid var(--line-200); code { font-size: 1.125rem; font-weight: 600; letter-spacing: 0.02em; word-break: break-all; } }
+.acao { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line-200); border-radius: var(--radius); background: var(--canvas); }
+.lista-acessos { border: 1px solid var(--line-200); border-radius: var(--radius-sm); }
+.etapas-modelo .linha { padding-left: 0; padding-right: 0; align-items: flex-start; }

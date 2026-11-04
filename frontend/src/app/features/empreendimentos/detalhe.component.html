@@ -1,0 +1,155 @@
+@if (atual.naoEncontrado()) {
+  <div class="page pt-6">
+    <div class="card">
+      <p-empty icone="predio" titulo="Empreendimento não encontrado" texto="Ele não existe ou você não tem acesso a ele.">
+        <a class="btn" routerLink="/empreendimentos">Ver empreendimentos</a>
+      </p-empty>
+    </div>
+  </div>
+} @else {
+  <div class="border-b border-ink-200/80 bg-surface">
+    <div class="mx-auto w-full max-w-[1480px] px-4 pt-4 md:px-7">
+      @if (atual.emp(); as e) {
+        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div class="flex min-w-0 flex-1 items-center gap-3.5">
+            <span class="hidden size-11 flex-none place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-card sm:grid">
+              <p-icon name="predio" [size]="20" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <a routerLink="/empreendimentos" class="text-xs font-medium text-ink-500 hover:text-ink-800">Empreendimentos</a>
+                <span class="text-xs text-ink-300">/</span>
+                <h1 class="truncate text-xl font-bold tracking-tight md:text-2xl">{{ e.nome }}</h1>
+                <p-status tipo="empreendimento" [valor]="e.situacao" />
+                @if (e.usa_bim) { <span class="badge badge--violet badge--plain"><p-icon name="cubo" [size]="12" /> BIM</span> }
+                @if (!e.pode_registrar) { <span class="badge badge--plain"><p-icon name="olho" [size]="12" /> Consulta</span> }
+              </div>
+              <p class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-500">
+                <span class="meta-item"><p-icon name="maleta" [size]="13" /> {{ e.empresa_nome }}</span>
+                <span class="meta-item"><p-icon name="local" [size]="13" /> {{ e.municipio }}/{{ e.uf }}</span>
+                <span class="meta-item"><p-icon name="bandeira" [size]="13" /> {{ e.modalidade_nome }}</span>
+                @if (e.responsavel_interno_nome) { <span class="meta-item"><p-icon name="pessoa" [size]="13" /> {{ e.responsavel_interno_nome }}</span> }
+                @if (e.vgv_estimado) { <span class="meta-item" title="Estimativa interna">VGV {{ e.vgv_estimado | moeda }}</span> }
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn btn--sm" (click)="abrirReuniao()" aria-label="Resumo para reunião">
+              <p-icon name="reuniao" [size]="15" /> <span class="hidden sm:inline">Pauta reunião</span>
+            </button>
+            <button type="button" class="btn btn--sm" (click)="abrirZap()" aria-label="Texto para WhatsApp">
+              <p-icon name="mensagem" [size]="15" /> <span class="hidden sm:inline">Cobrar via WhatsApp</span>
+            </button>
+            <div class="relative" #areaMenu>
+              <button type="button" class="btn btn--sm btn--icon" aria-label="Mais ações" aria-haspopup="menu" [attr.aria-expanded]="menuAberto()" (click)="menuAberto.set(!menuAberto())">
+                <p-icon name="mais-horizontal" [size]="16" />
+              </button>
+              @if (menuAberto()) {
+                <div class="menu right-0 top-[calc(100%+6px)]" role="menu">
+                  <a role="menuitem" [routerLink]="['/relatorio', e.id]" target="_blank" (click)="menuAberto.set(false)">
+                    <p-icon name="imprimir" [size]="16" /> Relatório de andamento
+                  </a>
+                  <a role="menuitem" [href]="exportarJson()" download (click)="menuAberto.set(false)">
+                    <p-icon name="exportar" [size]="16" /> Exportar JSON (auditoria)
+                  </a>
+                  @if (auth.interno()) {
+                    <hr />
+                    <a role="menuitem" [routerLink]="['/empreendimentos', e.id, 'editar']" (click)="menuAberto.set(false)">
+                      <p-icon name="lapis" [size]="16" /> Editar dados e localização
+                    </a>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+        @if (atual.resumo(); as r) {
+          <div class="mt-3.5 flex flex-col gap-2 rounded-xl border border-ink-200/70 bg-surface-2 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex min-w-0 items-center gap-2 text-xs">
+              <span class="badge badge--brand badge--plain">Fase atual</span>
+              <strong class="truncate text-ink-900">{{ r.etapa.fase_atual_nome }}</strong>
+              <span class="hidden text-ink-400 sm:inline">·</span>
+              <span class="hidden text-ink-500 sm:inline">{{ r.etapa.progresso.concluidas }}/{{ r.etapa.progresso.aplicaveis }} etapas ({{ r.etapa.progresso.percentual }}%)</span>
+            </div>
+            <div class="flex items-center gap-2 sm:w-80 md:w-96">
+              <div class="grid flex-1 grid-cols-13 gap-1" role="list" aria-label="Fases da jornada">
+                @for (f of r.etapa.fases; track f.fase) {
+                  <a role="listitem" [routerLink]="['jornada']" [fragment]="f.fase" class="group block py-1 no-underline!"
+                     [attr.title]="f.nome + ': ' + f.concluidas + '/' + f.aplicaveis + ' etapas concluídas'">
+                    <span class="block h-2 rounded-full transition-transform group-hover:scale-y-150" [class]="corFase(f.estado, f.fase === r.etapa.fase_atual)"></span>
+                  </a>
+                }
+              </div>
+              <span class="text-xs font-semibold tabular-nums text-ink-700 sm:hidden">{{ r.etapa.progresso.percentual }}%</span>
+            </div>
+          </div>
+        } @else {
+          <div class="skeleton mt-3.5 h-9"></div>
+        }
+      } @else {
+        <div class="skeleton mt-2 h-14"></div>
+      }
+
+      <nav class="tabs mt-3 mb-3 border-b-0" aria-label="Seções do empreendimento">
+        @for (a of abas(); track a.rota) {
+          <a [routerLink]="a.rota" routerLinkActive="active">
+            <p-icon [name]="a.icone" [size]="15" /> {{ a.rotulo }}
+            @if (a.count) { <span class="count" [class.risk]="a.risco">{{ a.count }}</span> }
+          </a>
+        }
+      </nav>
+    </div>
+  </div>
+
+  <div class="page pt-5">
+    @if (atual.emp()) { <router-outlet /> }
+  </div>
+}
+
+<!-- Resumo para reunião -->
+<p-modal [aberto]="reuniaoAberta()" titulo="Resumo para reunião" subtitulo="Fase, impedimentos, próximas providências e o que mudou desde a data escolhida."
+         tamanho="lg" (fechar)="reuniaoAberta.set(false)">
+  <div class="stack">
+    <div class="row-wrap">
+      <label class="field__label" for="desde">O que mudou desde</label>
+      <input id="desde" type="date" class="input" style="width: auto" [(ngModel)]="desdeReuniao" (change)="gerarResumo()" />
+      <span class="xsmall muted">Padrão: data da última reunião registrada.</span>
+    </div>
+    @if (textoReuniao()) { <pre class="text-pre">{{ textoReuniao() }}</pre> } @else { <div class="skeleton" style="height: 280px"></div> }
+  </div>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="reuniaoAberta.set(false)">Fechar</button>
+    <button type="button" class="btn btn--primary" [disabled]="!textoReuniao()" (click)="copiar(textoReuniao())"><p-icon name="copiar" [size]="16" /> Copiar texto</button>
+  </ng-container>
+</p-modal>
+
+<!-- Texto para WhatsApp -->
+<p-modal [aberto]="zapAberto()" titulo="Texto para WhatsApp" subtitulo="Pendências abertas do responsável, com prazo e próxima providência. Revise e envie você mesmo."
+         tamanho="lg" (fechar)="zapAberto.set(false)">
+  <div class="flex gap-4 max-sm:flex-col">
+    <ul class="flex max-h-[52vh] w-60 flex-none flex-col gap-0.5 overflow-y-auto max-sm:max-h-40 max-sm:w-full" role="listbox" aria-label="Responsáveis">
+      @for (g of grupos(); track g.chave) {
+        <li role="option" [attr.aria-selected]="g.chave === zapChave()">
+          <button type="button" (click)="escolherZap(g.chave)" class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition hover:bg-ink-50"
+                  [class]="g.chave === zapChave() ? 'bg-brand-50 font-medium text-brand-700' : ''">
+            <span class="grow truncate" [class.text-warn]="g.chave === 'sem'">{{ g.nome }}</span>
+            <span class="badge" [class.badge--risk]="g.atrasadas" [class.badge--plain]="true">{{ g.pendencias.length }}</span>
+          </button>
+        </li>
+      } @empty {
+        <li class="muted small">Nenhuma pendência em aberto.</li>
+      }
+    </ul>
+    <div class="grow">
+      @if (zapTexto()) { <pre class="text-pre">{{ zapTexto() }}</pre> }
+      @else if (grupos().length) { <div class="skeleton" style="height: 260px"></div> }
+    </div>
+  </div>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="zapAberto.set(false)">Fechar</button>
+    <button type="button" class="btn" [disabled]="!zapTexto()" (click)="copiar(zapTexto())"><p-icon name="copiar" [size]="16" /> Copiar</button>
+    <a class="btn btn--primary" [class.pointer-events-none]="!zapTexto()" [class.opacity-50]="!zapTexto()" [href]="linkZap()" target="_blank" rel="noopener"><p-icon name="mensagem" [size]="16" /> Abrir no WhatsApp</a>
+  </ng-container>
+</p-modal>

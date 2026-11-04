@@ -1,0 +1,143 @@
+<div class="barra no-print">
+  <a [routerLink]="['/empreendimentos', id()]" class="btn btn--ghost"><p-icon name="chevron-esquerda" [size]="16" /> Voltar ao empreendimento</a>
+  <button type="button" class="btn btn--primary" (click)="imprimir()" [disabled]="!r()"><p-icon name="imprimir" [size]="16" /> Imprimir / salvar PDF</button>
+</div>
+
+@if (erro()) {
+  <main class="folha"><p>Empreendimento não encontrado ou sem acesso.</p></main>
+} @else if (r(); as r) {
+  <main class="folha">
+    <header class="cab">
+      <div class="marca">
+        <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#0F5C73" /><path d="M16 5v6" stroke="#E9B44C" stroke-width="2" stroke-linecap="round" /><path d="M10.5 12h11L16 27z" fill="#E9B44C" />
+        </svg>
+        <div><strong>Repasse CCA</strong><span>Relatório de andamento</span></div>
+      </div>
+      <div class="cab__data">Gerado em {{ r.gerado_em | dataBr: true }}<br />por {{ auth.usuario()?.nome }}</div>
+    </header>
+
+    <section class="titulo">
+      <h1>{{ r.empreendimento.nome }}</h1>
+      <p>{{ r.empreendimento.empresa }} · {{ r.empreendimento.modalidade }} · {{ r.empreendimento.municipio }}
+        @if (r.empreendimento.responsavel_interno) { · Responsável: {{ r.empreendimento.responsavel_interno }} }</p>
+    </section>
+
+    <section class="destaque">
+      <div>
+        <span class="rotulo">Fase atual</span>
+        <strong>{{ r.etapa.fase_atual_nome }}</strong>
+      </div>
+      <div>
+        <span class="rotulo">Etapas concluídas</span>
+        <strong>{{ r.etapa.progresso.concluidas }} de {{ r.etapa.progresso.aplicaveis }} ({{ r.etapa.progresso.percentual }}%)</strong>
+      </div>
+      <div>
+        <span class="rotulo">Impedimentos</span>
+        <strong [class.risco]="r.impedimentos.pendencias.length">{{ r.impedimentos.pendencias.length }}</strong>
+      </div>
+      <div>
+        <span class="rotulo">Pendências em aberto</span>
+        <strong>{{ r.pendencias.length }}</strong>
+      </div>
+    </section>
+
+    <section>
+      <h2>Fases da jornada</h2>
+      <table class="t">
+        <thead><tr><th>Fase</th><th>Situação</th><th class="num">Concluídas</th></tr></thead>
+        <tbody>
+          @for (f of r.etapa.fases; track f.fase) {
+            <tr [class.atual]="f.fase === r.etapa.fase_atual"><td>{{ f.nome }}</td><td><p-status tipo="fase" [valor]="f.estado" /></td><td class="num">{{ f.aplicaveis ? f.concluidas + '/' + f.aplicaveis : '—' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Impedimentos</h2>
+      @if (r.impedimentos.pendencias.length || r.impedimentos.etapas_em_exigencia.length) {
+        <table class="t">
+          <thead><tr><th>O que impede</th><th>Fundamento</th><th>Responsável</th><th>Prazo</th></tr></thead>
+          <tbody>
+            @for (p of r.impedimentos.pendencias; track p.id) {
+              <tr><td><strong>{{ p.titulo }}</strong><div class="sub">{{ p.proxima_providencia }}</div></td><td>{{ p.fundamento }}</td><td>{{ p.responsavel || 'SEM RESPONSÁVEL' }}</td><td [class.risco]="p.atrasada">{{ p.prazo | dataBr }}</td></tr>
+            }
+            @for (e of r.impedimentos.etapas_em_exigencia; track e.id) {
+              <tr><td><strong>Etapa {{ e.codigo }} em exigência</strong><div class="sub">{{ e.nome }}</div></td><td>Protocolo em órgão</td><td>—</td><td>—</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="vazio">Nenhum impedimento em aberto.</p>
+      }
+    </section>
+
+    <section>
+      <h2>Pendências, responsáveis e prazos</h2>
+      @if (r.pendencias.length) {
+        <table class="t">
+          <thead><tr><th>Pendência</th><th>Próxima providência</th><th>Responsável</th><th>Prazo</th></tr></thead>
+          <tbody>
+            @for (p of r.pendencias; track p.id) {
+              <tr>
+                <td>{{ p.titulo }}@if (p.impeditiva) { <span class="tag-imp">impeditiva</span> }<div class="sub">{{ p.origem_label }} · {{ p.fundamento }}</div></td>
+                <td>{{ p.proxima_providencia }}</td>
+                <td>{{ p.responsavel || 'SEM RESPONSÁVEL' }}</td>
+                <td [class.risco]="p.atrasada">{{ p.prazo | dataBr }}@if (p.atrasada) {<div class="sub risco">{{ p.prazo | prazo }}</div>}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <p class="vazio">Nenhuma pendência em aberto.</p>
+      }
+    </section>
+
+    @if (r.protocolos.length) {
+      <section>
+        <h2>Protocolos em andamento</h2>
+        <table class="t">
+          <thead><tr><th>Órgão</th><th>Nº</th><th>Assunto</th><th>Protocolado</th><th>Previsão</th><th>Situação</th></tr></thead>
+          <tbody>
+            @for (p of r.protocolos; track p.id) {
+              <tr><td>{{ p.orgao }}</td><td>{{ p.numero }}</td><td>{{ p.assunto }}</td><td>{{ p.data_protocolo | dataBr }}</td><td>{{ p.previsao_resposta | dataBr }}</td><td>{{ p.situacao_label }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    @if (r.validades.length) {
+      <section>
+        <h2>Validades de documentos (próximos 60 dias)</h2>
+        <table class="t">
+          <thead><tr><th>Documento</th><th>Versão</th><th>Validade</th></tr></thead>
+          <tbody>
+            @for (v of r.validades; track v.documento + v.versao) {
+              <tr><td>{{ v.documento }}</td><td>v{{ v.versao }}</td><td [class.risco]="v.vencido">{{ v.validade | dataBr }} @if (v.vencido) { (vencido) }</td></tr>
+            }
+          </tbody>
+        </table>
+      </section>
+    }
+
+    <section>
+      <h2>O que mudou desde a {{ r.mudancas.referencia }}</h2>
+      @if (r.mudancas.itens.length) {
+        <ul class="mudancas">
+          @for (m of r.mudancas.itens.slice(0, 20); track $index) { <li><span>{{ m.quando | dataBr }}</span> {{ m.descricao }}</li> }
+        </ul>
+      } @else {
+        <p class="vazio">Nenhum registro no período.</p>
+      }
+    </section>
+
+    <footer class="rodape">
+      Progresso documental mede trabalho feito, não chance de aprovação. Estimativas são internas.
+      Ferramenta própria da Repasse CCA, sem vínculo oficial com a CAIXA, prefeituras ou cartórios.
+    </footer>
+  </main>
+} @else {
+  <main class="folha"><div class="skeleton" style="height: 600px"></div></main>
+}

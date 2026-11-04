@@ -1,0 +1,423 @@
+<div class="page">
+  @if (carregando()) {
+    <div class="skeleton h-[160px] rounded-[22px]"></div>
+    <div class="stats mt-4">@for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton h-28"></div> }</div>
+    <div class="mt-5 grid gap-5 lg:grid-cols-12"><div class="skeleton h-96 lg:col-span-7"></div><div class="skeleton h-96 lg:col-span-5"></div></div>
+  } @else if (dados(); as d) {
+    <!-- Hero enxuto (sem repetir os mesmos números dos KPIs abaixo) -->
+    <section class="hero min-h-[164px]! py-6!" aria-label="Resumo da carteira">
+      <div class="hero__text">
+        <p class="hero__eyebrow">{{ hoje }}</p>
+        <h1 class="hero__title text-[2.125rem]!">{{ saudacao() }}<span class="hero__dot">.</span></h1>
+        <p class="hero__lead">Acompanhamento de fases, impedimentos, prazos e conformidade da carteira.</p>
+        <div class="hero__actions">
+          @if (auth.interno()) {
+            <a class="btn btn--lime btn--sm" routerLink="/empreendimentos/novo"><p-icon name="mais" [size]="15" /> Novo empreendimento</a>
+          }
+          <button type="button" class="btn btn--sm" [class.btn--lime]="mostrarMesaB2g()" [class.btn--glass]="!mostrarMesaB2g()"
+                  (click)="mostrarMesaB2g.set(!mostrarMesaB2g())">
+            <p-icon name="orgao" [size]="15" /> Mesa de Análise B2G
+            @if (mesaOrgao()?.resumo?.ativos) { <span class="badge badge--plain ml-1">{{ mesaOrgao()!.resumo.ativos }}</span> }
+          </button>
+          <a class="btn btn--glass btn--sm" routerLink="/prazos"><p-icon name="calendario" [size]="15" /> Prazos</a>
+          <a class="btn btn--glass btn--sm" routerLink="/responsaveis"><p-icon name="pessoas" [size]="15" /> Por responsável</a>
+          <a class="btn btn--glass btn--sm" [href]="exportar()" download><p-icon name="exportar" [size]="15" /> Exportar CSV</a>
+        </div>
+      </div>
+
+      <svg class="hero__art" viewBox="0 0 420 260" fill="none" aria-hidden="true">
+        <circle cx="330" cy="58" r="34" fill="#c6f06e" opacity=".35" />
+        <circle cx="330" cy="58" r="18" fill="#c6f06e" opacity=".55" />
+        <g opacity=".9">
+          <rect x="44" y="128" width="70" height="132" rx="6" fill="#0b241d" />
+          <rect x="128" y="86" width="82" height="174" rx="6" fill="#0f342a" />
+          <rect x="224" y="112" width="66" height="148" rx="6" fill="#0b241d" />
+          <rect x="304" y="152" width="78" height="108" rx="6" fill="#0f342a" />
+          <g fill="#c6f06e">
+            <rect x="58" y="146" width="10" height="10" rx="2" /><rect x="82" y="146" width="10" height="10" rx="2" />
+            <rect x="58" y="170" width="10" height="10" rx="2" /><rect x="82" y="170" width="10" height="10" rx="2" />
+            <rect x="142" y="104" width="11" height="11" rx="2" /><rect x="166" y="104" width="11" height="11" rx="2" />
+            <rect x="142" y="130" width="11" height="11" rx="2" /><rect x="166" y="130" width="11" height="11" rx="2" />
+            <rect x="238" y="130" width="10" height="10" rx="2" /><rect x="260" y="130" width="10" height="10" rx="2" />
+          </g>
+          <g fill="#f3b27a">
+            <rect x="190" y="104" width="11" height="11" rx="2" />
+            <rect x="82" y="194" width="10" height="10" rx="2" />
+            <rect x="318" y="170" width="11" height="11" rx="2" /><rect x="342" y="170" width="11" height="11" rx="2" />
+          </g>
+        </g>
+        <path d="M0 260h420" stroke="#c6f06e" stroke-opacity=".25" stroke-width="2" />
+      </svg>
+    </section>
+
+    <!-- Indicadores (fonte única dos KPIs no topo) -->
+    <section class="stats mt-4" aria-label="Indicadores da carteira">
+      <a class="stat" routerLink="/empreendimentos">
+        <span class="stat__top">
+          <span class="stat__label">Em carteira</span>
+          <span class="stat__icon"><p-icon name="predio" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.empreendimentos_ativos }}</span>
+        <span class="stat__hint">{{ d.indicadores.pendencias_abertas }} pendências abertas</span>
+      </a>
+      <a class="stat" [class.stat--risk]="d.indicadores.impeditivas" href="#impedimentos">
+        <span class="stat__top">
+          <span class="stat__label">Impedimentos</span>
+          <span class="stat__icon"><p-icon name="impedimento" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.impeditivas }}</span>
+        <span class="stat__hint">travam o avanço</span>
+      </a>
+      <a class="stat" [class.stat--risk]="d.indicadores.atrasadas" routerLink="/prazos">
+        <span class="stat__top">
+          <span class="stat__label">Em atraso</span>
+          <span class="stat__icon"><p-icon name="relogio" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.atrasadas }}</span>
+        <span class="stat__hint">prazo vencido</span>
+      </a>
+      <a class="stat" [class.stat--warn]="d.indicadores.sem_responsavel" routerLink="/responsaveis">
+        <span class="stat__top">
+          <span class="stat__label">Sem dono</span>
+          <span class="stat__icon"><p-icon name="pessoa" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.sem_responsavel }}</span>
+        <span class="stat__hint">meta: zero</span>
+      </a>
+      <button type="button" class="stat text-left" [class.stat--warn]="d.indicadores.exigencias_abertas" (click)="mostrarMesaB2g.set(!mostrarMesaB2g())">
+        <span class="stat__top">
+          <span class="stat__label">Exigências / B2G</span>
+          <span class="stat__icon"><p-icon name="carimbo" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.exigencias_abertas }}</span>
+        <span class="stat__hint">abrir Mesa do Órgão</span>
+      </button>
+      <a class="stat" [class.stat--warn]="d.indicadores.documentos_vencidos + d.indicadores.documentos_a_vencer" routerLink="/prazos">
+        <span class="stat__top">
+          <span class="stat__label">Validades</span>
+          <span class="stat__icon"><p-icon name="arquivo" [size]="16" /></span>
+        </span>
+        <span class="stat__value">{{ d.indicadores.documentos_vencidos }}</span>
+        <span class="stat__hint">vencidos · {{ d.indicadores.documentos_a_vencer }} em 30 dias</span>
+      </a>
+    </section>
+
+    <!-- Mesa de Análise do Órgão (Visão B2G com SLA e Comparador de Versões v1 -> v2) -->
+    @if (mostrarMesaB2g() && mesaOrgao(); as m) {
+      <section class="card mt-4 overflow-hidden">
+        <header class="card__header flex-wrap gap-3">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile"><p-icon name="orgao" [size]="17" /></span>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2>Mesa de Análise do Órgão (B2G)</h2>
+                @if (m.orgao_usuario) { <span class="badge badge--brass">{{ m.orgao_usuario }}</span> }
+                @else { <span class="badge badge--brand badge--plain">Visão consolidada CAIXA · Prefeitura · Cartório</span> }
+              </div>
+              <p class="card__subtitle">
+                Fila de protocolos por SLA de resposta e comparador de versões corrigidas após exigência (v1 → v2)
+              </p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="badge badge--plain">Ativos: <strong>{{ m.resumo.ativos }}</strong></span>
+            @if (m.resumo.respostas_para_avaliar) {
+              <span class="badge badge--brand">{{ m.resumo.respostas_para_avaliar }} resposta(s) aguardando manifestação</span>
+            }
+            @if (m.resumo.sla_vencido) {
+              <span class="badge badge--risk">{{ m.resumo.sla_vencido }} SLA vencido</span>
+            }
+            <span class="badge badge--plain">Média em análise: <strong>{{ m.resumo.tempo_medio_dias }}d</strong></span>
+            <button type="button" class="btn btn--ghost btn--sm" (click)="mostrarMesaB2g.set(false)">Fechar</button>
+          </div>
+        </header>
+
+        @if (m.protocolos.length) {
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Protocolo / Órgão</th>
+                  <th>Empreendimento</th>
+                  <th>SLA / Tempo</th>
+                  <th>Revisões (v1 → v2)</th>
+                  <th class="num">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of m.protocolos; track p.id) {
+                  <tr>
+                    <td>
+                      <div class="cell-title">{{ p.orgao.nome }} · Nº {{ p.numero }}</div>
+                      <div class="cell-sub flex flex-wrap items-center gap-1.5">
+                        <span>{{ p.assunto }}</span>
+                        @if (p.etapa) { <span class="tag">{{ p.etapa.codigo }}</span> }
+                      </div>
+                    </td>
+                    <td>
+                      <div class="font-medium">{{ p.empreendimento.nome }}</div>
+                      <div class="cell-sub">{{ p.empreendimento.empresa }} · {{ p.empreendimento.municipio }}/{{ p.empreendimento.uf }}</div>
+                    </td>
+                    <td>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        @switch (p.status_sla) {
+                          @case ('vencido') { <span class="badge badge--risk">SLA vencido</span> }
+                          @case ('atencao') { <span class="badge badge--warn">SLA em {{ p.dias_restantes_sla }}d</span> }
+                          @case ('concluido') { <span class="badge badge--ok">{{ p.situacao_label }}</span> }
+                          @default { <span class="badge badge--plain">{{ p.dias_em_analise }}d em análise</span> }
+                        }
+                        @if (p.exigencias_respondidas) {
+                          <span class="badge badge--brand">Resposta enviada</span>
+                        } @else if (p.exigencias_abertas) {
+                          <span class="badge badge--warn">{{ p.exigencias_abertas }} exigência(s)</span>
+                        }
+                      </div>
+                      @if (p.previsao_resposta) {
+                        <div class="cell-sub mt-0.5">Previsão: {{ p.previsao_resposta | dataBr }}</div>
+                      }
+                    </td>
+                    <td>
+                      <div class="flex flex-wrap gap-1">
+                        @for (cv of p.comparativo_versoes.slice(0, 3); track cv.documento_id) {
+                          @if (cv.corrigido_apos_exigencia) {
+                            <span class="badge badge--brand badge--plain xsmall" [title]="cv.titulo + ': SHA-256 v' + cv.versao_anterior!.numero + ' → v' + cv.versao_atual.numero">
+                              {{ cv.titulo.slice(0, 22) }}: v{{ cv.versao_anterior!.numero }}→v{{ cv.versao_atual.numero }}
+                            </span>
+                          } @else {
+                            <span class="badge badge--plain xsmall">{{ cv.titulo.slice(0, 22) }} (v{{ cv.versao_atual.numero }})</span>
+                          }
+                        }
+                      </div>
+                    </td>
+                    <td class="num">
+                      <div class="inline-flex items-center gap-1.5">
+                        <a class="btn btn--ghost btn--sm" [href]="urlPacoteProtocolo(p.empreendimento.id, p.id)" title="Baixar pacote ZIP do protocolo">
+                          <p-icon name="baixar" [size]="14" /> ZIP
+                        </a>
+                        <a class="btn btn--primary btn--sm" [routerLink]="['/empreendimentos', p.empreendimento.id, 'protocolos']">
+                          Analisar
+                        </a>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p-empty icone="orgao" titulo="Nenhum protocolo na fila" texto="Não há protocolos visíveis para este órgão no momento." [compacto]="true" />
+        }
+      </section>
+    }
+
+    <!-- Mapa + conformidade -->
+    <div class="mt-4 grid gap-4 lg:grid-cols-12">
+      <section class="card overflow-hidden lg:col-span-7" aria-labelledby="t-mapa">
+        <header class="card__header">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile info"><p-icon name="mapa" [size]="17" /></span>
+            <div>
+              <h2 id="t-mapa">Mapa da carteira</h2>
+              <p class="card__subtitle">Clique em um ponto para abrir</p>
+            </div>
+          </div>
+          <div class="hidden items-center gap-3 text-xs whitespace-nowrap text-ink-500 sm:flex">
+            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-red-600"></span>Impedido</span>
+            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-brass-500"></span>Em atraso</span>
+            <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-full bg-emerald-600"></span>Em dia</span>
+          </div>
+        </header>
+        <div class="relative">
+          <p-mapa class="isolate h-[360px]" [pontos]="pontos()" (escolher)="irPara($event)" />
+          <span class="map-chip"><p-icon name="local" [size]="13" /><strong>{{ pontos().length }}</strong> georreferenciados</span>
+        </div>
+        @if (semLocal()) {
+          <p class="border-t border-ink-100 bg-amber-50/60 px-5 py-2 text-xs text-amber-800">{{ semLocal() }} empreendimento(s) sem coordenadas.</p>
+        }
+      </section>
+
+      <section class="card self-start lg:col-span-5" aria-labelledby="t-conf">
+        <header class="card__header">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile"><p-icon name="raio" [size]="17" /></span>
+            <div>
+              <h2 id="t-conf">Conformidade</h2>
+              <p class="card__subtitle">Menor nota primeiro</p>
+            </div>
+          </div>
+          <span class="badge badge--brand badge--plain">média {{ mediaConformidade() }}</span>
+        </header>
+        <div class="flex items-center gap-4 border-b border-dashed border-ink-200 px-5 py-3.5">
+          <span class="display text-[1.875rem] leading-none text-ink-900 tabular">{{ mediaConformidade() }}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs text-ink-500">média da carteira</p>
+            <p class="text-[0.8125rem] font-medium text-ink-900">{{ emConformidade() }} de {{ d.carteira.length }} em conformidade</p>
+          </div>
+          <div class="progress w-24"><span class="progress__bar" [style.width.%]="mediaConformidade()"></span></div>
+        </div>
+        <ul class="max-h-[290px] divide-y divide-ink-100 overflow-y-auto">
+          @for (c of ranking(); track c.id) {
+            <li>
+              <a [routerLink]="['/empreendimentos', c.id, 'resumo']" class="flex items-center gap-3.5 px-5 py-3 no-underline! transition hover:bg-surface-2">
+                <p-nota [nota]="c.conformidade.nota" [faixa]="c.conformidade.faixa" [tamanho]="36" />
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-medium leading-snug text-ink-900">{{ c.nome }}</span>
+                  <span class="mt-0.5 flex flex-wrap gap-1.5">
+                    @if (c.conformidade.contagem.alta) { <span class="badge badge--risk">{{ c.conformidade.contagem.alta }} alta</span> }
+                    @if (c.conformidade.contagem.media) { <span class="badge badge--warn">{{ c.conformidade.contagem.media }} média</span> }
+                    @if (!c.conformidade.contagem.alta && !c.conformidade.contagem.media) { <span class="badge badge--ok">Sem alertas</span> }
+                  </span>
+                </span>
+                <p-icon name="chevron-direita" [size]="16" class="text-ink-300" />
+              </a>
+            </li>
+          }
+        </ul>
+        <footer class="card__footer">
+          <a [routerLink]="auth.interno() ? '/analise' : '/empreendimentos'" class="flex items-center justify-center gap-1.5 text-[0.8125rem] font-medium no-underline!">
+            {{ auth.interno() ? 'Ver análise da carteira' : 'Ver empreendimentos' }} <p-icon name="chevron-direita" [size]="14" />
+          </a>
+        </footer>
+      </section>
+    </div>
+
+    <!-- Impedimentos e próximas providências -->
+    <div class="mt-4 grid gap-4 lg:grid-cols-2">
+      <section class="card" id="impedimentos" aria-labelledby="t-imp">
+        <header class="card__header">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile danger"><p-icon name="impedimento" [size]="17" /></span>
+            <h2 id="t-imp">Impedimentos</h2>
+          </div>
+          <span class="badge badge--risk">{{ d.impedimentos.length }}</span>
+        </header>
+        @if (d.impedimentos.length) {
+          <ul class="list max-h-[420px] overflow-y-auto">
+            @for (p of d.impedimentos; track p.id) { <li><p-pendencia-item [p]="p" (abrir)="pendenciaAberta.set($event)" /></li> }
+          </ul>
+        } @else {
+          <p-empty titulo="Nenhum impedimento" texto="Nada travando a carteira." [compacto]="true" />
+        }
+      </section>
+
+      <section class="card" aria-labelledby="t-prox">
+        <header class="card__header">
+          <div class="flex items-center gap-3">
+            <span class="icon-tile info"><p-icon name="seta-direita" [size]="17" /></span>
+            <h2 id="t-prox">Próximas providências</h2>
+          </div>
+          <a routerLink="/responsaveis" class="btn btn--ghost btn--sm">Por responsável <p-icon name="chevron-direita" [size]="14" /></a>
+        </header>
+        @if (d.proximas_providencias.length) {
+          <ul class="list max-h-[420px] overflow-y-auto">
+            @for (p of d.proximas_providencias; track p.id) { <li><p-pendencia-item [p]="p" (abrir)="pendenciaAberta.set($event)" /></li> }
+          </ul>
+        } @else {
+          <p-empty titulo="Tudo em dia" texto="Sem providências pendentes." [compacto]="true" />
+        }
+      </section>
+    </div>
+
+    <!-- Carteira -->
+    <section class="card mt-4" aria-labelledby="t-cart">
+      <header class="card__header flex-wrap gap-3">
+        <div class="flex items-center gap-3">
+          <span class="icon-tile"><p-icon name="camadas" [size]="17" /></span>
+          <div>
+            <h2 id="t-cart">Carteira</h2>
+            <p class="card__subtitle">{{ carteira().length }} de {{ d.carteira.length }} empreendimentos</p>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="input-search" style="width: 220px; max-width: 100%">
+            <p-icon name="busca" [size]="15" />
+            <input type="search" class="input" placeholder="Buscar empreendimento…" aria-label="Buscar na carteira"
+                   [ngModel]="buscaCarteira()" (ngModelChange)="buscaCarteira.set($event)" />
+          </div>
+          <select class="select" aria-label="Filtrar por fase" [ngModel]="fFase()" (ngModelChange)="fFase.set($event)">
+            <option value="">Todas as fases</option>
+            @for (f of fases; track f.valor) { <option [value]="f.valor">{{ f.nome }}</option> }
+          </select>
+          <select class="select" aria-label="Filtrar por responsável" [ngModel]="fResp()" (ngModelChange)="fResp.set($event)">
+            <option value="">Todos os responsáveis</option>
+            @for (r of responsaveis(); track r.id) { <option [value]="'' + r.id">{{ r.nome }}</option> }
+          </select>
+          <select class="select" aria-label="Filtrar por município" [ngModel]="fMunicipio()" (ngModelChange)="fMunicipio.set($event)">
+            <option value="">Todos os municípios</option>
+            @for (m of municipios(); track m) { <option [value]="m">{{ m }}</option> }
+          </select>
+          <label class="check items-center px-1.5 text-[0.8125rem]">
+            <input type="checkbox" class="mt-0!" [ngModel]="fAtraso()" (ngModelChange)="fAtraso.set($event)" /> Só com atraso
+          </label>
+          @if (filtrando()) { <button type="button" class="btn btn--ghost btn--sm" (click)="limparFiltros()">Limpar</button> }
+        </div>
+      </header>
+
+      @if (carteira().length) {
+        <div class="table-wrap hidden md:block">
+          <table class="table">
+            <thead>
+              <tr><th scope="col">Empreendimento</th><th scope="col">Fase atual</th><th scope="col">Conformidade</th><th scope="col">Pendências</th><th scope="col">Próximo prazo</th><th scope="col">Responsável</th></tr>
+            </thead>
+            <tbody>
+              @for (c of carteira(); track c.id) {
+                <tr class="is-link" tabindex="0" (click)="abrir(c)" (keydown.enter)="abrir(c)">
+                  <td>
+                    <div class="flex items-center gap-2">
+                      <span class="cell-title">{{ c.nome }}</span>
+                      @if (c.usa_bim) { <span class="badge badge--violet badge--plain">BIM</span> }
+                    </div>
+                    <div class="cell-sub">{{ c.empresa }} · {{ c.municipio }}/{{ c.uf }} · {{ c.modalidade }}</div>
+                  </td>
+                  <td class="min-w-[220px]">
+                    <div class="flex justify-between text-[0.8125rem]"><span class="font-semibold">{{ c.fase_atual_nome }}</span><span class="text-ink-500">{{ c.progresso.percentual }}%</span></div>
+                    <p-progress class="mt-2 block" [valor]="c.progresso.percentual" [rotulo]="'Progresso de ' + c.nome" />
+                    <div class="cell-sub">{{ c.progresso.concluidas }} de {{ c.progresso.aplicaveis }} etapas</div>
+                  </td>
+                  <td><p-nota [nota]="c.conformidade.nota" [faixa]="c.conformidade.faixa" [comRotulo]="true" /></td>
+                  <td>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-semibold">{{ c.pendencias_abertas }}</span>
+                      @if (c.impeditivas) { <span class="badge badge--risk">{{ c.impeditivas }} impeditiva(s)</span> }
+                      @if (c.atrasadas) { <span class="badge badge--warn">{{ c.atrasadas }} em atraso</span> }
+                      @if (c.em_exigencia) { <span class="badge badge--violet">{{ c.em_exigencia }} em exigência</span> }
+                    </div>
+                  </td>
+                  <td>
+                    <span class="font-medium whitespace-nowrap" [class]="tom(c.proximo_prazo) === 'risk' ? 'text-red-700' : tom(c.proximo_prazo) === 'warn' ? 'text-amber-700' : 'text-ink-700'">{{ c.proximo_prazo | prazo: '—' }}</span>
+                    @if (c.proximo_prazo) { <div class="cell-sub">{{ c.proximo_prazo | dataBr }}</div> }
+                  </td>
+                  <td>{{ c.responsavel_interno ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <ul class="divide-y divide-ink-100 md:hidden">
+          @for (c of carteira(); track c.id) {
+            <li>
+              <a class="flex items-center gap-3 px-4 py-3.5 no-underline!" [routerLink]="['/empreendimentos', c.id]">
+                <span class="min-w-0 flex-1">
+                  <span class="block font-medium text-ink-900">{{ c.nome }}</span>
+                  <span class="block text-[0.8125rem] text-ink-500">{{ c.fase_atual_nome }} · {{ c.progresso.percentual }}%</span>
+                  <p-progress class="mt-2 block" [valor]="c.progresso.percentual" />
+                  <span class="mt-2 flex flex-wrap gap-1.5">
+                    @if (c.impeditivas) { <span class="badge badge--risk">{{ c.impeditivas }} impeditiva(s)</span> }
+                    @if (c.atrasadas) { <span class="badge badge--warn">{{ c.atrasadas }} em atraso</span> }
+                  </span>
+                </span>
+                <p-nota [nota]="c.conformidade.nota" [faixa]="c.conformidade.faixa" />
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p-empty titulo="Nenhum empreendimento" [texto]="filtrando() ? 'Nenhum resultado para os filtros escolhidos.' : 'Cadastre o primeiro empreendimento para começar.'" icone="predio">
+          @if (filtrando()) { <button type="button" class="btn" (click)="limparFiltros()">Limpar filtros</button> }
+        </p-empty>
+      }
+    </section>
+  }
+</div>
+
+<p-pendencia-detalhe [id]="pendenciaAberta()" [podeRegistrar]="auth.interno()" (fechar)="pendenciaAberta.set(null)" (alterada)="carregar()" />

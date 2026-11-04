@@ -1,0 +1,35 @@
+.resumo-unid { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 16px; font-size: var(--text-sm); }
+.u { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-500); }
+.u::before { content: ''; width: 10px; height: 10px; border-radius: 3px; }
+.u--disponivel::before { background: var(--surface); border: 1.5px solid var(--ink-300); }
+.u--reservada::before { background: var(--brass-500); }
+.u--vendida::before { background: var(--brand-500); }
+.u--repassada::before { background: var(--ok-700); }
+
+.predio { display: flex; flex-direction: column; gap: 6px; overflow-x: auto; }
+.andar { display: flex; align-items: center; gap: 12px; }
+.andar__rotulo { width: 84px; flex: none; font-size: var(--text-xs); color: var(--ink-500); text-align: right; }
+.andar__unidades { display: flex; gap: 6px; }
+.unid {
+  min-width: 52px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1.5px solid var(--ink-300);
+  background: var(--surface);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ink-700);
+  transition: transform 0.1s;
+  &:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+  &:disabled { cursor: default; }
+  &--reservada { background: var(--warn-50); border-color: var(--brass-500); color: var(--warn-700); }
+  &--vendida { background: var(--brand-600); border-color: var(--brand-600); color: #fff; }
+  &--repassada { background: var(--ok-700); border-color: var(--ok-700); color: #fff; }
+}
+.opcao-sit { justify-content: flex-start; }
+.bola { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--ink-300); }
+.bola--reservada { background: var(--brass-500); border-color: var(--brass-500); }
+.bola--vendida { background: var(--brand-500); border-color: var(--brand-500); }
+.bola--repassada { background: var(--ok-700); border-color: var(--ok-700); }

@@ -1,0 +1,20 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+backend/staticfiles/
+backend/.env
+
+# Node / Angular
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Dados reais nunca entram no repositório (premissa 4.3)
+dados/
+*.sqlite3
+backups/
+
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,26 @@
+.barra { flex-wrap: wrap; }
+.ciclo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-500);
+  span { padding: 3px 9px; border-radius: var(--radius-full); background: var(--surface); border: 1px solid var(--line-200); font-weight: 560; color: var(--ink-700); }
+  .risco { border-color: var(--risk-200); color: var(--risk-700); background: var(--risk-50); }
+  .ok { border-color: var(--ok-200); color: var(--ok-700); background: var(--ok-50); }
+}
+.datas { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.sub {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--canvas);
+  p-icon { color: var(--brand-500); margin-top: 2px; flex: none; }
+  &--ok { background: var(--ok-50); p-icon { color: var(--ok-700); } }
+  &--risco { background: var(--risk-50); p-icon { color: var(--risk-700); } }
+}
+.dot--risco { border-color: var(--risk-700) !important; }
+.dot--ok { border-color: var(--ok-700) !important; background: var(--ok-700) !important; }
+.escolha { border: 0; padding: 0; margin: 0; display: flex; gap: 20px; flex-wrap: wrap; legend { margin-bottom: 8px; } }

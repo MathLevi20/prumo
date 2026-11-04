@@ -1,0 +1,141 @@
+<p-modal [aberto]="!!id()" variante="lateral" [titulo]="p()?.titulo ?? 'Pendência'"
+         [subtitulo]="p() ? p()!.empreendimento_nome : ''" (fechar)="fechar.emit()">
+  @if (carregando() && !p()) {
+    <div class="stack"><div class="skeleton" style="height: 80px"></div><div class="skeleton" style="height: 160px"></div></div>
+  }
+  @if (p(); as p) {
+    <div class="stack-lg">
+      <div class="row-wrap">
+        <p-status tipo="pendencia" [valor]="p.situacao" />
+        <p-status tipo="prioridade" [valor]="p.prioridade" />
+        @if (p.impeditiva) { <span class="badge badge--risk badge--plain"><p-icon name="impedimento" [size]="12" /> Impede o avanço</span> }
+        <span class="prazo" [class]="'prazo prazo--' + tom()"><p-icon name="relogio" [size]="14" />{{ p.prazo | prazo }}
+          @if (p.prazo) { <span class="muted">· {{ p.prazo | dataBr }}</span> }
+        </span>
+      </div>
+
+      <div class="proxima">
+        <span class="proxima__rotulo">Próxima providência</span>
+        <p>{{ p.proxima_providencia }}</p>
+      </div>
+
+      <dl class="kv">
+        <dt>Responsável</dt>
+        <dd [class.text-warn]="!p.responsavel_nome">{{ p.responsavel_nome || 'Sem responsável definido' }}</dd>
+        <dt>Origem</dt><dd>{{ p.origem_label }}</dd>
+        <dt>Fundamento</dt><dd>{{ p.fundamento }}</dd>
+        @if (p.etapa_info) {
+          <dt>Etapa</dt>
+          <dd><a [routerLink]="['/empreendimentos', p.empreendimento, 'jornada']" [queryParams]="{ etapa: p.etapa_info.id }" (click)="fechar.emit()">
+            <span class="tag">{{ p.etapa_info.codigo }}</span> {{ p.etapa_info.nome }}</a></dd>
+        }
+        @if (p.descricao) { <dt>Detalhes</dt><dd class="pre">{{ p.descricao }}</dd> }
+        <dt>Criada</dt><dd>{{ p.criado_em | dataBr: true }} · {{ p.criado_por_nome || 'Sistema' }}</dd>
+        @if (p.situacao === 'concluida') {
+          <dt>Concluída</dt><dd>{{ p.concluida_em | dataBr: true }} · {{ p.concluida_por_nome }}</dd>
+          <dt>Como foi atendida</dt><dd class="pre">{{ p.como_atendida }}</dd>
+        }
+        @if (p.motivo) { <dt>{{ p.situacao === 'cancelada' ? 'Motivo do cancelamento' : 'Motivo da reabertura' }}</dt><dd>{{ p.motivo }}</dd> }
+      </dl>
+
+      <section>
+        <div class="between mb-4">
+          <h3 class="row"><p-icon name="clipe" [size]="16" /> Evidências <span class="muted small">({{ p.evidencias.length }})</span></h3>
+          @if (aberta() && podeRegistrar() && acao() !== 'evidencia') {
+            <button type="button" class="btn btn--sm" (click)="iniciar('evidencia')"><p-icon name="mais" [size]="15" /> Registrar evidência</button>
+          }
+        </div>
+        @if (p.evidencias.length) {
+          <ul class="timeline">
+            @for (ev of p.evidencias; track ev.id) {
+              <li>
+                <span class="dot"></span>
+                <p>{{ ev.descricao }}</p>
+                <div class="row-wrap xsmall muted mt-2">
+                  <span>{{ ev.registrada_em | dataBr: true }} · {{ ev.registrada_por_nome }}</span>
+                  @if (ev.tem_arquivo) {
+                    <a [href]="download(ev.id)" class="meta-item"><p-icon name="baixar" [size]="13" />{{ ev.nome_original }}</a>
+                    <span class="hash" title="SHA-256">{{ ev.sha256.slice(0, 12) }}…</span>
+                  }
+                  @if (ev.versao_documento_info) { <span><p-icon name="arquivo" [size]="13" /> {{ ev.versao_documento_info.nome }} v{{ ev.versao_documento_info.numero }}</span> }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="muted small">Nenhuma evidência ainda. Concluir exige ao menos uma (arquivo, versão de documento ou descrição).</p>
+        }
+      </section>
+
+      @if (acao()) {
+        <section class="acao" [class.acao--risco]="acao() === 'cancelar'">
+          <h3>
+            @switch (acao()) {
+              @case ('evidencia') { Registrar evidência }
+              @case ('concluir') { Concluir pendência }
+              @case ('cancelar') { Cancelar pendência }
+              @case ('reabrir') { Reabrir pendência }
+            }
+          </h3>
+          @if (erro()) { <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" /><span>{{ erro() }}</span></div> }
+          <div class="field">
+            <label class="field__label" for="pd-texto">
+              @switch (acao()) {
+                @case ('evidencia') { Descrição da evidência }
+                @case ('concluir') { Como a pendência foi atendida }
+                @default { Motivo }
+              }
+              <span class="req">*</span>
+            </label>
+            <textarea id="pd-texto" class="textarea" rows="3" [(ngModel)]="texto" name="texto" autofocus></textarea>
+          </div>
+          @if (acao() === 'evidencia') {
+            <div class="field">
+              <label class="field__label" for="pd-arq">Arquivo (opcional)</label>
+              <input id="pd-arq" type="file" class="input" (change)="selecionarArquivo($event)" />
+              <span class="field__hint">O arquivo recebe hash SHA-256 e não pode ser alterado depois.</span>
+            </div>
+          }
+          @if (acao() === 'concluir' && !p.evidencias.length) {
+            <div class="callout callout--warn"><p-icon name="alerta" [size]="16" /><span>Registre uma evidência antes de concluir.</span></div>
+          }
+          <div class="row">
+            <button type="button" class="btn" (click)="acao.set('')">Voltar</button>
+            <button type="button" class="btn" [class.btn--primary]="acao() !== 'cancelar'" [class.btn--danger]="acao() === 'cancelar'"
+                    [disabled]="enviando() || !texto.trim()" (click)="confirmar()">
+              @if (enviando()) { <span class="spinner"></span> } Confirmar
+            </button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+
+  <ng-container ngProjectAs="[rodape]">
+    @if (p(); as p) {
+      @if (podeRegistrar()) {
+        @if (aberta()) {
+          @if (auth.interno()) {
+            <button type="button" class="btn btn--ghost" (click)="iniciar('cancelar')">Cancelar pendência</button>
+          }
+          <button type="button" class="btn" (click)="editando.set(true)"><p-icon name="lapis" [size]="15" /> Editar</button>
+          <div class="menu-situacao">
+            <select class="select" aria-label="Mudar situação" [ngModel]="p.situacao" (ngModelChange)="mudarSituacao($event)">
+              <option value="aberta">Aberta</option>
+              <option value="em_andamento">Em andamento</option>
+              <option value="aguardando">Aguardando terceiros</option>
+            </select>
+          </div>
+          <button type="button" class="btn btn--primary" (click)="iniciar('concluir')"><p-icon name="check" [size]="16" /> Concluir</button>
+        } @else if (auth.interno()) {
+          <button type="button" class="btn" (click)="iniciar('reabrir')"><p-icon name="desfazer" [size]="15" /> Reabrir</button>
+        }
+      }
+    }
+  </ng-container>
+</p-modal>
+
+@if (p(); as pend) {
+  <p-pendencia-form [aberto]="editando()" [empreendimento]="pend.empreendimento" [editar]="pend"
+                    (fechar)="editando.set(false)" (salvo)="aposEditar()" />
+}

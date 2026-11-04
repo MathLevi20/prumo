@@ -1,0 +1,305 @@
+<div class="between mb-4 barra gap-3">
+  <div class="flex flex-wrap items-center gap-2.5">
+    <div class="input-search" style="width: 280px; max-width: 100%">
+      <p-icon name="busca" [size]="16" />
+      <input type="search" class="input" placeholder="Buscar etapa, código ou quem age…" aria-label="Buscar etapa"
+             [ngModel]="busca()" (ngModelChange)="busca.set($event)" />
+    </div>
+
+    <div class="segmented" role="group" aria-label="Filtrar etapas">
+      <button type="button" [class.active]="filtro() === 'todas'" (click)="escolherFiltro('todas')">
+        Todas <span class="muted">({{ contagemFiltro().todas }})</span>
+      </button>
+      <button type="button" [class.active]="filtro() === 'ativas'" (click)="escolherFiltro('ativas')">
+        Em andamento / Exig. @if (contagemFiltro().ativas) { <span class="muted">({{ contagemFiltro().ativas }})</span> }
+      </button>
+      <button type="button" [class.active]="filtro() === 'disponiveis'" (click)="escolherFiltro('disponiveis')">
+        Prontas p/ iniciar @if (contagemFiltro().disponiveis) { <span class="muted">({{ contagemFiltro().disponiveis }})</span> }
+      </button>
+      <button type="button" [class.active]="filtro() === 'concluidas'" (click)="escolherFiltro('concluidas')">
+        Concluídas <span class="muted">({{ contagemFiltro().concluidas }})</span>
+      </button>
+    </div>
+
+    @if (totalNsa()) {
+      <label class="check small items-center">
+        <input type="checkbox" class="mt-0!" [ngModel]="mostrarNsa()" (ngModelChange)="mostrarNsa.set($event)" />
+        Não aplicáveis ({{ totalNsa() }})
+      </label>
+    }
+  </div>
+
+  <div class="row-wrap">
+    @if (grupos().length > 1) {
+      <button type="button" class="btn btn--ghost btn--sm" (click)="alternarTodasFases()">
+        {{ recolhidas().size >= grupos().length ? 'Expandir fases' : 'Recolher fases' }}
+      </button>
+    }
+    @if (auth.interno()) {
+      <button type="button" class="btn btn--sm" (click)="novaEtapa.set(true)"><p-icon name="mais" [size]="15" /> Incluir etapa</button>
+    }
+  </div>
+</div>
+
+@if (!atual.etapas().length) {
+  <div class="stack">@for (i of [1, 2, 3]; track i) { <div class="skeleton" style="height: 120px"></div> }</div>
+} @else if (grupos().length) {
+  <div class="stack">
+    @for (g of grupos(); track g.fase) {
+      <section class="card fase" [id]="'fase-' + g.fase">
+        <button type="button" class="fase__cabecalho" (click)="alternarFase(g.fase)" [attr.aria-expanded]="!recolhidas().has(g.fase)">
+          <p-icon [name]="recolhidas().has(g.fase) ? 'chevron-direita' : 'chevron-baixo'" [size]="18" class="muted" />
+          <h2 class="grow">{{ g.nome }}</h2>
+          @if (g.aplicaveis) {
+            @if (g.concluidas === g.aplicaveis) {
+              <span class="badge badge--ok badge--plain"><p-icon name="check" [size]="11" /> Concluída</span>
+            }
+            <span class="fase__contagem">{{ g.concluidas }}/{{ g.aplicaveis }}</span>
+            <span class="fase__mini" aria-hidden="true"><span [style.width.%]="(100 * g.concluidas) / g.aplicaveis"></span></span>
+          } @else {
+            <span class="badge">Não se aplica</span>
+          }
+        </button>
+        @if (!recolhidas().has(g.fase)) {
+          <ul class="etapas">
+            @for (e of g.etapas; track e.id) {
+              <li>
+                <button type="button" class="etapa" [class.etapa--nsa]="e.situacao === 'nao_se_aplica'" (click)="abrir(e.id)">
+                  <span class="etapa__estado" [class]="'etapa__estado etapa__estado--' + e.situacao" aria-hidden="true">
+                    @if (e.situacao === 'concluida') { <p-icon name="check" [size]="12" [stroke]="3" /> }
+                  </span>
+                  <span class="tag">{{ e.codigo }}</span>
+                  <span class="etapa__principal">
+                    <span class="etapa__nome">{{ e.nome }}</span>
+                    <span class="etapa__quem">{{ e.quem_age }}</span>
+                  </span>
+                  <span class="etapa__sinais">
+                    @if (e.revisar) { <span class="sinal sinal--warn" title="Marcada para revisão"><p-icon name="atualizar" [size]="14" /></span> }
+                    @if (e.bloqueada && e.situacao !== 'concluida' && e.situacao !== 'nao_se_aplica') {
+                      <span class="sinal" title="Aguardando dependências"><p-icon name="cadeado" [size]="14" /></span>
+                    }
+                    @if (e.requisitos.length && e.situacao !== 'nao_se_aplica') {
+                      <span class="sinal" [class.sinal--ok]="docsAtendidos(e) === e.requisitos.length" title="Documentos esperados conferidos">
+                        <p-icon name="arquivo" [size]="14" /> {{ docsAtendidos(e) }}/{{ e.requisitos.length }}
+                      </span>
+                    }
+                    @if (e.pendencias_abertas) { <span class="sinal sinal--warn" title="Pendências abertas"><p-icon name="tarefas" [size]="14" /> {{ e.pendencias_abertas }}</span> }
+                    @if (e.prazo && e.situacao !== 'concluida') { <span class="sinal" [class]="'sinal sinal--' + tom(e.prazo, e.situacao)"><p-icon name="relogio" [size]="14" /> {{ e.prazo | prazo }}</span> }
+                  </span>
+                  <p-status tipo="etapa" [valor]="e.situacao" class="hide-mobile" />
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+  </div>
+} @else {
+  <div class="card">
+    <p-empty icone="ramo" titulo="Nenhuma etapa para este filtro" texto="Limpe o filtro ou a busca para ver as demais fases da jornada.">
+      <button type="button" class="btn" (click)="escolherFiltro('todas'); busca.set('')">Ver todas as etapas</button>
+    </p-empty>
+  </div>
+}
+
+<!-- Painel da etapa -->
+<p-modal [aberto]="!!etapa()" variante="lateral" tamanho="lg" [titulo]="etapa() ? etapa()!.codigo + ' · ' + etapa()!.nome : ''"
+         [subtitulo]="etapa()?.fase_label ?? ''" (fechar)="fechar()">
+  @if (etapa(); as e) {
+    <div class="stack-lg">
+      <div class="row-wrap">
+        <p-status tipo="etapa" [valor]="e.situacao" />
+        <p-status tipo="classificacao" [valor]="e.classificacao" />
+        @if (e.revisar) { <span class="badge badge--warn">Revisar</span> }
+      </div>
+
+      @if (e.revisar) {
+        <div class="callout callout--warn">
+          <p-icon name="atualizar" [size]="16" />
+          <div class="stack-sm grow">
+            <span><strong>Marcada para revisão.</strong> {{ e.motivo_revisao }}</span>
+            @if (podeRegistrar()) {
+              <textarea class="textarea" rows="2" placeholder="O que foi revisado?" [(ngModel)]="texto" aria-label="Observação da revisão"></textarea>
+              <div><button type="button" class="btn btn--sm" [disabled]="!texto.trim() || enviando()" (click)="confirmarRevisao()">Confirmar revisão</button></div>
+            }
+          </div>
+        </div>
+      }
+
+      <dl class="kv">
+        <dt>Quem age</dt><dd>{{ e.quem_age || '—' }}</dd>
+        <dt>Fonte</dt>
+        <dd>
+          {{ e.fonte || '—' }}
+          @if (e.classificacao !== 'norma') { <div class="xsmall muted mt-1">Orientação prática (não é exigência legal).</div> }
+        </dd>
+        <dt>Responsável</dt>
+        <dd>
+          @if (podeRegistrar() && auth.interno()) {
+            <select class="select" aria-label="Responsável pela etapa" [ngModel]="e.responsavel" (ngModelChange)="salvarCampo('responsavel', $event)">
+              <option [ngValue]="null">— Sem responsável —</option>
+              @for (u of apoio.equipe(); track u.id) { <option [ngValue]="u.id">{{ u.nome }}</option> }
+            </select>
+          } @else { {{ e.responsavel_nome || '—' }} }
+        </dd>
+        <dt>Prazo de referência</dt>
+        <dd>
+          @if (podeRegistrar()) {
+            <input type="date" class="input" aria-label="Prazo da etapa" [ngModel]="e.prazo" (change)="salvarCampo('prazo', $any($event.target).value)" />
+          } @else { {{ e.prazo | dataBr }} }
+        </dd>
+        @if (e.situacao === 'nao_se_aplica') { <dt>Justificativa</dt><dd>{{ e.justificativa }}</dd> }
+        @if (e.situacao === 'concluida') {
+          <dt>Concluída</dt><dd>{{ e.concluida_em | dataBr: true }} · {{ e.concluida_por_nome }}</dd>
+          <dt>Evidência</dt><dd>{{ e.evidencia_conclusao }}</dd>
+        }
+      </dl>
+
+      <section>
+        <div class="between mb-3">
+          <h3 class="row"><p-icon name="ramo" [size]="16" /> Depende de</h3>
+          @if (auth.interno() && !editandoDeps()) { <button type="button" class="btn btn--ghost btn--sm" (click)="iniciarDeps()">Ajustar</button> }
+        </div>
+        @if (editandoDeps()) {
+          <div class="deps-edit">
+            @for (o of atual.etapas(); track o.id) {
+              @if (o.id !== e.id) {
+                <label class="check small"><input type="checkbox" [checked]="depsSelecionadas.has(o.id)" (change)="alternarDep(o.id)" />
+                  <span><span class="tag">{{ o.codigo }}</span> {{ o.nome }}</span></label>
+              }
+            }
+          </div>
+          <div class="row mt-2">
+            <button type="button" class="btn btn--sm" (click)="editandoDeps.set(false)">Cancelar</button>
+            <button type="button" class="btn btn--primary btn--sm" (click)="salvarDeps()" [disabled]="enviando()">Salvar dependências</button>
+          </div>
+        } @else if (e.depende_de.length) {
+          <ul class="mini-lista">
+            @for (d of e.depende_de; track d.id) {
+              <li><button type="button" class="link" (click)="abrir(d.id)"><span class="tag">{{ d.codigo }}</span> {{ d.nome }}</button><p-status tipo="etapa" [valor]="d.situacao" /></li>
+            }
+          </ul>
+        } @else {
+          <p class="muted small">Sem dependências — pode andar em paralelo.</p>
+        }
+      </section>
+
+      <section>
+        <h3 class="row mb-3"><p-icon name="arquivo-check" [size]="16" /> Documentos esperados</h3>
+        @if (e.requisitos.length) {
+          <ul class="mini-lista">
+            @for (r of e.requisitos; track r.id) {
+              <li>
+                <span class="row grow">
+                  <p-icon [name]="r.atendido ? 'check-circulo' : 'alerta-circulo'" [size]="16" [class]="r.nao_se_aplica ? 'muted' : r.atendido ? 'text-ok' : 'text-warn'" />
+                  <span [class.riscado]="r.nao_se_aplica">{{ r.tipo_documento_nome }}</span>
+                </span>
+                @if (r.nao_se_aplica) {
+                  <span class="badge" [title]="r.motivo">Não se aplica</span>
+                  @if (auth.interno()) { <button type="button" class="btn btn--ghost btn--sm" (click)="marcarRequisito(r.id, false)">Desfazer</button> }
+                } @else if (!r.atendido) {
+                  <a class="btn btn--ghost btn--sm" [routerLink]="['../documentos']" [queryParams]="{ novo: r.tipo_documento, etapa: e.id }">Enviar</a>
+                  @if (auth.interno()) { <button type="button" class="btn btn--ghost btn--sm" (click)="requisitoNsa.set(r.id)">Não se aplica</button> }
+                } @else {
+                  <span class="badge badge--ok">Conferido</span>
+                }
+              </li>
+              @if (requisitoNsa() === r.id) {
+                <li class="inline-form">
+                  <input class="input" placeholder="Motivo (obrigatório)" [(ngModel)]="motivoRequisito" aria-label="Motivo" autofocus />
+                  <button type="button" class="btn btn--sm" (click)="requisitoNsa.set(null)">Cancelar</button>
+                  <button type="button" class="btn btn--primary btn--sm" [disabled]="!motivoRequisito.trim()" (click)="marcarRequisito(r.id, true)">Confirmar</button>
+                </li>
+              }
+            }
+          </ul>
+        } @else {
+          <p class="muted small">Nenhum documento esperado configurado para esta etapa.</p>
+        }
+      </section>
+
+      @if (podeRegistrar()) {
+        <section class="acao">
+          <h3>Mudar situação</h3>
+          <div class="field">
+            <label class="field__label" for="nova-sit">Nova situação</label>
+            <select id="nova-sit" class="select" [ngModel]="novaSituacao()" (ngModelChange)="novaSituacao.set($event); erro.set([])">
+              <option value="">Selecione…</option>
+              @for (o of opcoesSituacao(); track o.valor) { <option [value]="o.valor">{{ o.nome }}</option> }
+            </select>
+          </div>
+          @if (novaSituacao() === 'concluida' && bloqueiosConclusao().length) {
+            <div class="callout callout--warn">
+              <p-icon name="cadeado" [size]="16" />
+              <div><strong>Ainda não pode ser concluída:</strong>
+                <ul class="bloqueios">@for (b of bloqueiosConclusao(); track b) { <li>{{ b }}</li> }</ul>
+              </div>
+            </div>
+          }
+          @if (novaSituacao() === 'concluida' || novaSituacao() === 'nao_se_aplica' || reabrindo()) {
+            <div class="field">
+              <label class="field__label" for="sit-texto">
+                {{ novaSituacao() === 'concluida' ? 'Evidência da conclusão (ato, documento, protocolo ou decisão)' : novaSituacao() === 'nao_se_aplica' ? 'Justificativa' : 'Motivo da reabertura' }}
+                <span class="req">*</span>
+              </label>
+              <textarea id="sit-texto" class="textarea" rows="3" [(ngModel)]="texto"></textarea>
+              @if (reabrindo()) { <span class="field__hint">As etapas concluídas que dependem desta serão marcadas para revisão.</span> }
+            </div>
+          }
+          @if (erro().length) {
+            <div class="callout callout--risk" role="alert"><p-icon name="alerta-circulo" [size]="16" />
+              <ul class="bloqueios">@for (m of erro(); track m) { <li>{{ m }}</li> }</ul>
+            </div>
+          }
+          <div class="row">
+            <button type="button" class="btn btn--primary" [disabled]="!novaSituacao() || enviando()" (click)="aplicarSituacao()">
+              @if (enviando()) { <span class="spinner"></span> } Aplicar
+            </button>
+            <button type="button" class="btn" (click)="novaPendencia.set(true)"><p-icon name="mais" [size]="15" /> Pendência nesta etapa</button>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</p-modal>
+
+@if (atual.id(); as empId) {
+  <p-pendencia-form [aberto]="novaPendencia()" [empreendimento]="empId" [etapas]="atual.etapas()" [etapaInicial]="etapaId()"
+                    (fechar)="novaPendencia.set(false)" (salvo)="novaPendencia.set(false); atual.carregarEtapas(); atual.alterado()" />
+}
+
+<!-- Incluir etapa -->
+<p-modal [aberto]="novaEtapa()" titulo="Incluir etapa" subtitulo="Etapa específica deste empreendimento." (fechar)="novaEtapa.set(false)">
+  <form id="form-etapa" class="form-grid" (ngSubmit)="criarEtapa()">
+    <div class="field">
+      <label class="field__label" for="ne-cod">Código<span class="req">*</span></label>
+      <input id="ne-cod" name="codigo" class="input" maxlength="10" [(ngModel)]="nova.codigo" placeholder="Ex.: x01" />
+    </div>
+    <div class="field">
+      <label class="field__label" for="ne-fase">Fase<span class="req">*</span></label>
+      <select id="ne-fase" name="fase" class="select" [(ngModel)]="nova.fase">
+        @for (f of fases; track f.valor) { <option [value]="f.valor">{{ f.nome }}</option> }
+      </select>
+    </div>
+    <div class="field span-2">
+      <label class="field__label" for="ne-nome">Nome<span class="req">*</span></label>
+      <input id="ne-nome" name="nome" class="input" [(ngModel)]="nova.nome" />
+    </div>
+    <div class="field span-2">
+      <label class="field__label" for="ne-quem">Quem age</label>
+      <input id="ne-quem" name="quem" class="input" [(ngModel)]="nova.quem_age" />
+    </div>
+    <div class="field span-2">
+      <label class="field__label" for="ne-deps">Depende de</label>
+      <select id="ne-deps" name="deps" class="select" multiple size="6" [(ngModel)]="nova.depende_de" style="height: auto">
+        @for (o of atual.etapas(); track o.id) { <option [ngValue]="o.id">{{ o.codigo }} · {{ o.nome }}</option> }
+      </select>
+      <span class="field__hint">Use Ctrl/Cmd para selecionar mais de uma.</span>
+    </div>
+  </form>
+  <ng-container ngProjectAs="[rodape]">
+    <button type="button" class="btn" (click)="novaEtapa.set(false)">Cancelar</button>
+    <button type="submit" form="form-etapa" class="btn btn--primary" [disabled]="!nova.codigo || !nova.nome">Incluir etapa</button>
+  </ng-container>
+</p-modal>

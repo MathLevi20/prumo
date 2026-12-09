@@ -1,6 +1,6 @@
 # Prumo — Plataforma de Gestão de Empreendimentos
 
-Plataforma da **Repasse CCA** (Teresina/PI) para a consultoria de incorporação, construída a partir do
+Plataforma  (Teresina/PI) para a consultoria de incorporação, construída a partir do
 *Documento de Abertura do Projeto v1.0 (03/11/2026)*. Centrada no empreendimento, responde a qualquer
 momento às seis perguntas do projeto:
 
@@ -8,7 +8,7 @@ momento às seis perguntas do projeto:
 4. Qual documento ou decisão fundamenta a pendência? · 5. Qual é a próxima providência?
 6. O que mudou desde a última reunião?
 
-> Ferramenta própria da Repasse CCA, sem vínculo oficial com a CAIXA, prefeituras ou cartórios.
+> Ferramenta própria, sem vínculo oficial com a CAIXA, prefeituras ou cartórios.
 > Progresso documental mede trabalho feito, não chance de aprovação.
 
 ## Alinhamento ao Edital CAIXA LC 243/7081-2026 (Hub de Moradia — Piloto B2G)
